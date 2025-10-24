@@ -1,6 +1,4 @@
 # Basel-Data-Tools
-# Basel Data Tools
-
 A suite of real estate lead management and data automation tools.
 Developed by **Basel Hassan © 2025**.
 
