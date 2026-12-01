@@ -49,7 +49,7 @@ The automatic mapping is always shown in a preview first. The user can accept it
 
 ## Result
 
-- Replaced 2 to 3 hours of manual data preparation a day.
+- Replaced 2 to 4 hours of manual data preparation a day.
 - Stopped mapping errors reaching live campaigns.
 - Adopted by the team and used every day.
 
