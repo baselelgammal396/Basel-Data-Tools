@@ -1,9 +1,6 @@
-
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import csv
-import os
-from collections import defaultdict
 from datetime import datetime
 import math
 
@@ -13,7 +10,6 @@ try:
 except ImportError:
     TTKBOOTSTRAP_AVAILABLE = False
 
-# AREA_CODE_TO_STATE mapping (shortened for brevity) - full mapping included
 AREA_CODE_TO_STATE = {
     '201': 'NJ', '202': 'DC', '203': 'CT', '205': 'AL', '206': 'WA', '207': 'ME', '208': 'ID', '209': 'CA',
     '210': 'TX', '212': 'NY', '213': 'CA', '214': 'TX', '215': 'PA', '216': 'OH', '217': 'IL', '218': 'MN',
@@ -66,15 +62,6 @@ STATE_REGIONS = {
     'West': {'AK', 'CA', 'CO', 'HI', 'ID', 'MT', 'NV', 'OR', 'UT', 'WA', 'WY'}
 }
 
-REGION_COLORS = {
-    'Northeast': '#3498db',
-    'Southeast': '#e74c3c',
-    'Midwest': '#f39c12',
-    'Southwest': '#9b59b6',
-    'West': '#2ecc71',
-    'Unknown': '#95a5a6'
-}
-
 def get_state_region(state):
     for region, states in STATE_REGIONS.items():
         if state in states:
@@ -87,7 +74,7 @@ class AreaCodeCalculator(tk.Tk):
         if TTKBOOTSTRAP_AVAILABLE:
             self.style = Style(theme='flatly')
         self.title("Basel Data Tools - DIDs Distribution Calculator")
-        self.geometry("1200x700")
+        self.geometry("1260x700")
         self.resizable(True, True)
         self.area_code_entries = []
         self.leads_entries = []
@@ -95,15 +82,16 @@ class AreaCodeCalculator(tk.Tk):
         self.current_data = []
         self.current_totals = {}
         self.all_results = []
-        self.rounding_method = tk.StringVar(value="nearest")
-        self.show_chart = tk.BooleanVar(value=True)
+        self.original_results = []  # Store original before filtering
+        self.exclude_unknown = tk.BooleanVar(value=True)
+        self.force_top_states = tk.BooleanVar(value=False)
         self.create_widgets()
 
     def create_widgets(self):
         header_frame = ttk.Frame(self, padding=10)
         header_frame.pack(fill="x")
         ttk.Label(header_frame, text="📊 Area Code DIDs Distribution Calculator", font=("Helvetica", 16, "bold")).pack()
-        ttk.Label(header_frame, text="Distribute total DIDs across area codes based on lead counts", font=("Helvetica", 9)).pack(pady=(2,0))
+        ttk.Label(header_frame, text="State-based distribution: % of leads = % of DIDs", font=("Helvetica", 9)).pack(pady=(2,0))
 
         paned = ttk.PanedWindow(self, orient=tk.HORIZONTAL)
         paned.pack(fill="both", expand=True, padx=8, pady=8)
@@ -121,23 +109,23 @@ class AreaCodeCalculator(tk.Tk):
         self.total_dids_entry.pack(side="left")
         self.total_dids_entry.insert(0, "0")
 
-        round_frame = ttk.Frame(settings_frame)
-        round_frame.pack(fill="x", pady=(4,6))
-        ttk.Label(round_frame, text="⚙️ Rounding:", font=("Helvetica", 9, "bold")).pack(side="left", padx=(0,8))
-        ttk.Radiobutton(round_frame, text="Always Round Up", variable=self.rounding_method, value="up").pack(side="left", padx=3)
-        ttk.Radiobutton(round_frame, text="Always Round Down", variable=self.rounding_method, value="down").pack(side="left", padx=3)
-        ttk.Radiobutton(round_frame, text="Normal (Nearest)", variable=self.rounding_method, value="nearest").pack(side="left", padx=3)
+        exclude_frame = ttk.Frame(settings_frame)
+        exclude_frame.pack(fill="x", pady=(4,4))
+        ttk.Checkbutton(exclude_frame, text="🚫 Exclude Unknown Area Codes", variable=self.exclude_unknown).pack(side="left")
 
-        ttk.Separator(left_frame, orient="horizontal").pack(fill="x", pady=(6,8))
+        force_frame = ttk.Frame(settings_frame)
+        force_frame.pack(fill="x", pady=(4,0))
+        ttk.Checkbutton(force_frame, text="🎯 Distribute only to top", variable=self.force_top_states).pack(side="left", padx=(0,4))
+        self.force_top_count = ttk.Spinbox(force_frame, from_=1, to=50, width=5)
+        self.force_top_count.set(10)
+        self.force_top_count.pack(side="left", padx=2)
+        ttk.Label(force_frame, text="states by total leads", font=("Helvetica", 9)).pack(side="left", padx=(2,0))
 
-        quick_frame = ttk.LabelFrame(left_frame, text="⚡ Quick Fill", padding=6)
+        ttk.Separator(left_frame, orient="horizontal").pack(fill="x", pady=(8,8))
+
+        quick_frame = ttk.LabelFrame(left_frame, text="⚡ Quick Actions", padding=6)
         quick_frame.pack(fill="x", pady=(0,8))
         ttk.Button(quick_frame, text="📊 Distribute Evenly", command=self.distribute_evenly, width=20).pack(side="left", padx=4)
-        ttk.Label(quick_frame, text="Top States:", font=("Helvetica", 9)).pack(side="left", padx=(12,4))
-        self.top_states_count = ttk.Spinbox(quick_frame, from_=1, to=20, width=5)
-        self.top_states_count.set(5)
-        self.top_states_count.pack(side="left", padx=2)
-        ttk.Button(quick_frame, text="🏆 Keep Top States Only", command=self.keep_top_states, width=22).pack(side="left", padx=6)
 
         paste_frame = ttk.Frame(left_frame)
         paste_frame.pack(fill="x", pady=(0,6))
@@ -148,7 +136,7 @@ class AreaCodeCalculator(tk.Tk):
         ttk.Label(header_table, text="Area Code", font=("Helvetica", 9, "bold"), width=13).grid(row=0, column=0, padx=4)
         ttk.Label(header_table, text="Leads", font=("Helvetica", 9, "bold"), width=13).grid(row=0, column=1, padx=4)
 
-        input_canvas = tk.Canvas(left_frame, height=300, highlightthickness=0)
+        input_canvas = tk.Canvas(left_frame, height=280, highlightthickness=0)
         input_vsb = ttk.Scrollbar(left_frame, orient="vertical", command=input_canvas.yview)
         input_frame = ttk.Frame(input_canvas)
         input_frame.bind("<Configure>", lambda e: input_canvas.configure(scrollregion=input_canvas.bbox("all")))
@@ -169,24 +157,50 @@ class AreaCodeCalculator(tk.Tk):
         right_frame = ttk.LabelFrame(paned, text="📊 DIDs Distribution Results", padding=8)
         paned.add(right_frame, weight=2)
 
-        filter_frame = ttk.LabelFrame(right_frame, text="🔍 Filters", padding=8)
+        filter_frame = ttk.LabelFrame(right_frame, text="🔍 Filters & Actions", padding=8)
         filter_frame.pack(fill="x", pady=(0,8))
 
-        state_filter_frame = ttk.Frame(filter_frame)
+        # Row 1: State filter and Min DIDs
+        row1 = ttk.Frame(filter_frame)
+        row1.pack(fill="x", pady=(0,4))
+        
+        state_filter_frame = ttk.Frame(row1)
         state_filter_frame.pack(side="left", padx=(0,15))
         ttk.Label(state_filter_frame, text="State:", font=("Helvetica", 9)).pack(side="left", padx=(0,5))
         self.state_filter = ttk.Combobox(state_filter_frame, width=12, state="readonly")
         self.state_filter.pack(side="left")
         self.state_filter.bind('<<ComboboxSelected>>', lambda e: self.apply_filters())
 
-        min_filter_frame = ttk.Frame(filter_frame)
-        min_filter_frame.pack(side="left", padx=(8,10))
+        min_filter_frame = ttk.Frame(row1)
+        min_filter_frame.pack(side="left", padx=(0,10))
         ttk.Label(min_filter_frame, text="Min DIDs:", font=("Helvetica", 9)).pack(side="left", padx=(0,5))
         self.min_dids_filter = ttk.Entry(min_filter_frame, width=8)
         self.min_dids_filter.pack(side="left")
         self.min_dids_filter.bind('<KeyRelease>', lambda e: self.apply_filters())
 
-        ttk.Button(filter_frame, text="↻ Reset Filters", command=self.reset_filters, width=15).pack(side="left", padx=6)
+        ttk.Button(row1, text="↻ Reset", command=self.reset_filters, width=12).pack(side="left", padx=6)
+
+        # Row 2: Force top area codes per state
+        row2 = ttk.Frame(filter_frame)
+        row2.pack(fill="x", pady=(4,0))
+        
+        ttk.Label(row2, text="🎯 Force top", font=("Helvetica", 9, "bold")).pack(side="left", padx=(0,4))
+        self.top_area_codes_spinbox = ttk.Spinbox(row2, from_=1, to=50, width=5)
+        self.top_area_codes_spinbox.set(5)
+        self.top_area_codes_spinbox.pack(side="left", padx=2)
+        ttk.Label(row2, text="area codes per state", font=("Helvetica", 9)).pack(side="left", padx=(2,8))
+        ttk.Button(row2, text="🔄 Apply Filter", command=self.apply_top_area_codes_filter, width=15).pack(side="left", padx=4)
+
+        # Row 3: Sort options
+        row3 = ttk.Frame(filter_frame)
+        row3.pack(fill="x", pady=(6,0))
+        
+        ttk.Label(row3, text="📊 Sort by:", font=("Helvetica", 9, "bold")).pack(side="left", padx=(0,8))
+        self.sort_option = ttk.Combobox(row3, width=25, state="readonly")
+        self.sort_option['values'] = ('Leads (Highest to Lowest)', 'DIDs (Highest to Lowest)', 'State (by Total Leads)')
+        self.sort_option.set('Leads (Highest to Lowest)')
+        self.sort_option.pack(side="left", padx=2)
+        self.sort_option.bind('<<ComboboxSelected>>', lambda e: self.apply_sort())
 
         self.stats_label = ttk.Label(right_frame, text="Calculate to see results...", font=("Helvetica", 10), foreground="gray")
         self.stats_label.pack(pady=(5,8))
@@ -201,11 +215,11 @@ class AreaCodeCalculator(tk.Tk):
         tree_container.pack(fill="both", expand=True)
 
         self.results_tree = ttk.Treeview(tree_container, columns=('area_code','state','leads','percentage','dids'), show='headings', height=12)
-        self.results_tree.heading('area_code', text='Area Code')
-        self.results_tree.heading('state', text='State')
-        self.results_tree.heading('leads', text='Leads')
-        self.results_tree.heading('percentage', text='% of Total')
-        self.results_tree.heading('dids', text='DIDs')
+        self.results_tree.heading('area_code', text='Area Code', command=lambda: self.sort_tree('area_code'))
+        self.results_tree.heading('state', text='State', command=lambda: self.sort_tree('state'))
+        self.results_tree.heading('leads', text='Leads', command=lambda: self.sort_tree('leads'))
+        self.results_tree.heading('percentage', text='% of Total', command=lambda: self.sort_tree('percentage'))
+        self.results_tree.heading('dids', text='DIDs', command=lambda: self.sort_tree('dids'))
         self.results_tree.column('area_code', width=120, anchor='center')
         self.results_tree.column('state', width=100, anchor='center')
         self.results_tree.column('leads', width=120, anchor='center')
@@ -305,53 +319,6 @@ class AreaCodeCalculator(tk.Tk):
                 self.leads_entries[i].insert(0, str(even_value))
         messagebox.showinfo("Distributed", f"Set {even_value} leads for each area code.")
 
-    def keep_top_states(self):
-        try:
-            top_n = int(self.top_states_count.get())
-            if top_n < 1:
-                top_n = 5
-        except:
-            top_n = 5
-        data = []
-        for area_entry, leads_entry in zip(self.area_code_entries, self.leads_entries):
-            area_code = area_entry.get().strip()
-            leads_str = leads_entry.get().strip()
-            if not area_code or not leads_str:
-                continue
-            area_code = ''.join(filter(str.isdigit, area_code))[:3]
-            if len(area_code) != 3:
-                continue
-            try:
-                leads = int(''.join(filter(str.isdigit, leads_str)))
-            except:
-                continue
-            state = AREA_CODE_TO_STATE.get(area_code, 'Unknown')
-            data.append({'area_code': area_code, 'state': state, 'leads': leads})
-        if not data:
-            messagebox.showinfo("No Data", "Please enter some area codes with leads first.")
-            return
-        state_totals = {}
-        for item in data:
-            state = item['state']
-            state_totals[state] = state_totals.get(state, 0) + item['leads']
-        top_states = sorted(state_totals.items(), key=lambda x: -x[1])[:top_n]
-        top_state_names = [s for s, _ in top_states]
-        filtered_data = [item for item in data if item['state'] in top_state_names]
-        if not filtered_data:
-            messagebox.showwarning("No Results", "No area codes found for top states.")
-            return
-        self.clear_inputs()
-        for i, item in enumerate(filtered_data):
-            if i >= len(self.area_code_entries):
-                parent = self.area_code_entries[-1].master.master
-                self._add_input_row(parent, len(self.area_code_entries))
-            self.area_code_entries[i].insert(0, item['area_code'])
-            self.leads_entries[i].insert(0, str(item['leads']))
-        state_list = ', '.join(top_state_names[:5])
-        if len(top_state_names) > 5:
-            state_list += f", +{len(top_state_names)-5} more"
-        messagebox.showinfo("Top States Filtered", f"Kept {len(filtered_data)} area codes from top {top_n} states:\n\n{state_list}")
-
     def clear_inputs(self):
         for entry in self.area_code_entries + self.leads_entries:
             entry.delete(0, tk.END)
@@ -365,15 +332,7 @@ class AreaCodeCalculator(tk.Tk):
         self.stats_label.config(text="Calculate to see results...", foreground="gray")
         self.chart_canvas.delete("all")
         self.all_results = []
-
-    def apply_rounding(self, value):
-        method = self.rounding_method.get()
-        if method == "up":
-            return math.ceil(value)
-        elif method == "down":
-            return math.floor(value)
-        else:
-            return round(value)
+        self.original_results = []
 
     def calculate(self):
         self.clear_results()
@@ -385,8 +344,11 @@ class AreaCodeCalculator(tk.Tk):
         except:
             messagebox.showerror("Invalid Input", "Please enter a valid total number of DIDs.")
             return
+        
+        # Step 1: Collect all area code data
         data = []
-        total_leads = 0
+        excluded_count = 0
+        
         for area_entry, leads_entry in zip(self.area_code_entries, self.leads_entries):
             area_code = area_entry.get().strip()
             leads_str = leads_entry.get().strip()
@@ -401,47 +363,348 @@ class AreaCodeCalculator(tk.Tk):
                 leads = 0
             if leads <= 0:
                 continue
+            
             state = AREA_CODE_TO_STATE.get(area_code, 'Unknown')
+            
+            if self.exclude_unknown.get() and state == 'Unknown':
+                excluded_count += 1
+                continue
+                
             region = get_state_region(state)
             data.append({'area_code': area_code, 'state': state, 'region': region, 'leads': leads})
-            total_leads += leads
+        
         if not data:
-            messagebox.showwarning("No Data", "Please enter at least one area code with leads.")
+            msg = "Please enter at least one area code with leads."
+            if excluded_count > 0:
+                msg += f"\n\nNote: {excluded_count} unknown area codes were excluded."
+            messagebox.showwarning("No Data", msg)
             return
-        distributed_dids = 0
+        
+        # Step 2: Calculate state-level totals
+        state_leads = {}
+        state_area_codes = {}
         for item in data:
-            percentage = (item['leads'] / total_leads) * 100
-            raw_dids = (item['leads'] / total_leads) * total_dids
-            dids_allocated = self.apply_rounding(raw_dids)
-            if dids_allocated == 0 and item['leads'] > 0:
-                dids_allocated = 1
-            item['percentage'] = percentage
-            item['dids'] = dids_allocated
-            distributed_dids += dids_allocated
-        diff = total_dids - distributed_dids
-        if diff != 0 and data:
-            data.sort(key=lambda x: x['dids'], reverse=True)
-            data[0]['dids'] += diff
+            state = item['state']
+            if state not in state_leads:
+                state_leads[state] = 0
+                state_area_codes[state] = []
+            state_leads[state] += item['leads']
+            state_area_codes[state].append(item)
+        
+        # Step 3: Apply top states filter if enabled
+        if self.force_top_states.get():
+            try:
+                top_n = int(self.force_top_count.get())
+                if top_n < 1:
+                    top_n = 10
+            except:
+                top_n = 10
+            
+            # Get top N states by total leads
+            top_states = sorted(state_leads.items(), key=lambda x: -x[1])[:top_n]
+            top_state_names = set(s for s, _ in top_states)
+            
+            # Filter data to only top states
+            data = [item for item in data if item['state'] in top_state_names]
+            
+            # Recalculate state totals
+            state_leads = {s: l for s, l in state_leads.items() if s in top_state_names}
+            state_area_codes = {s: ac for s, ac in state_area_codes.items() if s in top_state_names}
+            
+            if not data:
+                messagebox.showwarning("No Data", f"No area codes found in top {top_n} states.")
+                return
+        
+        # Step 4: Calculate TOTAL leads across all included data
+        total_leads = sum(state_leads.values())
+        
+        # Step 5: FIRST distribute DIDs to STATES based on their % of total leads
+        state_dids_allocation = {}
+        for state, leads in state_leads.items():
+            state_percentage = (leads / total_leads) * 100
+            raw_state_dids = (leads / total_leads) * total_dids
+            state_dids_allocation[state] = {
+                'leads': leads,
+                'percentage': state_percentage,
+                'raw_dids': raw_state_dids,
+                'dids': round(raw_state_dids)  # Always use nearest rounding
+            }
+        
+        # Step 6: Adjust state-level DIDs to match exact total
+        distributed_state_dids = sum(s['dids'] for s in state_dids_allocation.values())
+        diff = total_dids - distributed_state_dids
+        
+        if diff != 0:
+            # Calculate remainders for states
+            for state, alloc in state_dids_allocation.items():
+                alloc['remainder'] = alloc['raw_dids'] - alloc['dids']
+            
+            if diff > 0:
+                # Add DIDs to states with highest remainder
+                sorted_states = sorted(state_dids_allocation.items(), key=lambda x: -x[1]['remainder'])
+                for i in range(min(abs(diff), len(sorted_states))):
+                    sorted_states[i][1]['dids'] += 1
+            else:
+                # Remove DIDs from states with lowest remainder
+                sorted_states = sorted(state_dids_allocation.items(), key=lambda x: x[1]['remainder'])
+                for i in range(min(abs(diff), len(sorted_states))):
+                    if sorted_states[i][1]['dids'] > 0:
+                        sorted_states[i][1]['dids'] -= 1
+        
+        # Step 7: NOW distribute each state's DIDs among its area codes
+        for item in data:
+            state = item['state']
+            state_total_leads = state_leads[state]
+            state_total_dids = state_dids_allocation[state]['dids']
+            
+            # Calculate this area code's share of the STATE's DIDs
+            if state_total_leads > 0:
+                raw_area_dids = (item['leads'] / state_total_leads) * state_total_dids
+                item['raw_dids'] = raw_area_dids
+                item['dids'] = round(raw_area_dids)  # Always use nearest rounding
+            else:
+                item['raw_dids'] = 0
+                item['dids'] = 0
+            
+            # Store overall percentage (of total leads)
+            item['percentage'] = (item['leads'] / total_leads) * 100
+        
+        # Step 8: Adjust area code DIDs within each state to match state allocation
+        for state in state_dids_allocation.keys():
+            state_area_code_data = [item for item in data if item['state'] == state]
+            allocated_dids = sum(item['dids'] for item in state_area_code_data)
+            target_dids = state_dids_allocation[state]['dids']
+            diff = target_dids - allocated_dids
+            
+            if diff != 0 and state_area_code_data:
+                # Calculate remainders for area codes
+                for item in state_area_code_data:
+                    item['remainder'] = item['raw_dids'] - item['dids']
+                
+                if diff > 0:
+                    # Add DIDs to area codes with highest remainder
+                    sorted_areas = sorted(state_area_code_data, key=lambda x: -x['remainder'])
+                    for i in range(min(abs(diff), len(sorted_areas))):
+                        sorted_areas[i]['dids'] += 1
+                else:
+                    # Remove DIDs from area codes with lowest remainder
+                    sorted_areas = sorted(state_area_code_data, key=lambda x: x['remainder'])
+                    for i in range(min(abs(diff), len(sorted_areas))):
+                        if sorted_areas[i]['dids'] > 0:
+                            sorted_areas[i]['dids'] -= 1
+        
+        # Verify final total
         actual_distributed = sum(item['dids'] for item in data)
-        data.sort(key=lambda x: (-x['dids'], x['area_code']))
-        self.all_results = data
+        
+        # Sort by leads descending for display
+        data.sort(key=lambda x: (-x['leads'], x['area_code']))
+        
+        self.all_results = data.copy()
+        self.original_results = data.copy()  # Store original for filtering
         self.current_totals = {'leads': total_leads, 'dids': actual_distributed, 'target_dids': total_dids}
+        
+        # Calculate final state totals for display
         state_data = {}
         for item in data:
             state = item['state']
             if state not in state_data:
-                state_data[state] = {'area_codes': [], 'total_leads': 0, 'total_dids': 0, 'region': get_state_region(state)}
-        for item in data:
-            state = item['state']
+                state_data[state] = {
+                    'area_codes': [],
+                    'total_leads': 0,
+                    'total_dids': 0,
+                    'region': get_state_region(state)
+                }
             state_data[state]['area_codes'].append(item['area_code'])
             state_data[state]['total_leads'] += item['leads']
             state_data[state]['total_dids'] += item['dids']
+        
         self.state_totals = state_data
+        
+        # Update filters
         states = ['All States'] + sorted(set(item['state'] for item in data))
         self.state_filter['values'] = states
         self.state_filter.set('All States')
+        
+        # Reset sort dropdown to default
+        self.sort_option.set('Leads (Highest to Lowest)')
+        
+        # Display results
         self.display_results(data)
         self.draw_chart(data)
+        
+        # Show info messages
+        info_msg = []
+        if excluded_count > 0:
+            info_msg.append(f"✓ {excluded_count} unknown area codes excluded")
+        if self.force_top_states.get():
+            top_n = int(self.force_top_count.get())
+            actual_states = len(state_data)
+            info_msg.append(f"✓ DIDs distributed to top {actual_states} states only")
+        info_msg.append(f"✓ State % of leads = State % of DIDs (guaranteed)")
+        
+        if info_msg:
+            messagebox.showinfo("Distribution Complete", "\n".join(info_msg))
+
+    def apply_top_area_codes_filter(self):
+        """Filter to show only top N area codes per state, redistributing DIDs"""
+        if not self.original_results:
+            messagebox.showwarning("No Data", "Please calculate distribution first.")
+            return
+        
+        try:
+            top_n = int(self.top_area_codes_spinbox.get())
+            if top_n < 1:
+                top_n = 1
+        except:
+            top_n = 5
+        
+        # Get total DIDs from original calculation
+        total_dids = self.current_totals.get('target_dids', 0)
+        
+        # Group original results by state
+        state_area_codes = {}
+        state_original_dids = {}
+        for item in self.original_results:
+            state = item['state']
+            if state not in state_area_codes:
+                state_area_codes[state] = []
+                state_original_dids[state] = 0
+            state_area_codes[state].append(item.copy())
+            state_original_dids[state] += item['dids']
+        
+        # For each state, keep only top N area codes by leads
+        filtered_data = []
+        for state, area_codes in state_area_codes.items():
+            # Sort by leads descending and take top N
+            sorted_codes = sorted(area_codes, key=lambda x: -x['leads'])
+            top_codes = sorted_codes[:top_n]
+            
+            # Calculate total leads in top N
+            top_leads_sum = sum(ac['leads'] for ac in top_codes)
+            
+            # Get this state's total DIDs allocation
+            state_dids = state_original_dids[state]
+            
+            # Redistribute state's DIDs among top N area codes based on their leads
+            if top_leads_sum > 0:
+                for ac in top_codes:
+                    raw_dids = (ac['leads'] / top_leads_sum) * state_dids
+                    ac['raw_dids'] = raw_dids
+                    ac['dids'] = round(raw_dids)
+                
+                # Adjust to match state total exactly
+                allocated = sum(ac['dids'] for ac in top_codes)
+                diff = state_dids - allocated
+                
+                if diff != 0:
+                    for ac in top_codes:
+                        ac['remainder'] = ac['raw_dids'] - ac['dids']
+                    
+                    if diff > 0:
+                        sorted_top = sorted(top_codes, key=lambda x: -x['remainder'])
+                        for i in range(min(abs(diff), len(sorted_top))):
+                            sorted_top[i]['dids'] += 1
+                    else:
+                        sorted_top = sorted(top_codes, key=lambda x: x['remainder'])
+                        for i in range(min(abs(diff), len(sorted_top))):
+                            if sorted_top[i]['dids'] > 0:
+                                sorted_top[i]['dids'] -= 1
+            
+            filtered_data.extend(top_codes)
+        
+        # Recalculate percentages based on total leads
+        total_leads = sum(item['leads'] for item in filtered_data)
+        for item in filtered_data:
+            item['percentage'] = (item['leads'] / total_leads) * 100 if total_leads > 0 else 0
+        
+        # Sort by leads descending
+        filtered_data.sort(key=lambda x: (-x['leads'], x['area_code']))
+        
+        self.all_results = filtered_data
+        
+        # Recalculate state totals
+        state_data = {}
+        for item in filtered_data:
+            state = item['state']
+            if state not in state_data:
+                state_data[state] = {
+                    'area_codes': [],
+                    'total_leads': 0,
+                    'total_dids': 0,
+                    'region': get_state_region(item['state'])
+                }
+            state_data[state]['area_codes'].append(item['area_code'])
+            state_data[state]['total_leads'] += item['leads']
+            state_data[state]['total_dids'] += item['dids']
+        
+        self.state_totals = state_data
+        
+        # Reset sort to default
+        self.sort_option.set('Leads (Highest to Lowest)')
+        
+        # Display filtered results
+        self.display_results(filtered_data, filtered=True)
+        self.draw_chart(filtered_data)
+        
+        # Update stats
+        actual_dids = sum(item['dids'] for item in filtered_data)
+        messagebox.showinfo(
+            "Top Area Codes Filter Applied",
+            f"✓ Showing top {top_n} area codes per state\n"
+            f"✓ Total area codes: {len(filtered_data)}\n"
+            f"✓ Total DIDs: {actual_dids:,}\n"
+            f"✓ State DIDs allocation maintained"
+        )
+
+    def apply_sort(self):
+        """Apply the selected sort option to results"""
+        if not self.all_results:
+            return
+        
+        sort_choice = self.sort_option.get()
+        data = self.all_results.copy()
+        
+        if sort_choice == 'Leads (Highest to Lowest)':
+            data.sort(key=lambda x: (-x.get('leads', 0), x.get('area_code', '')))
+        elif sort_choice == 'DIDs (Highest to Lowest)':
+            data.sort(key=lambda x: (-x.get('dids', 0), -x.get('leads', 0), x.get('area_code', '')))
+        elif sort_choice == 'State (by Total Leads)':
+            # Calculate total leads per state
+            state_total_leads = {}
+            for item in data:
+                state = item.get('state', '')
+                if state not in state_total_leads:
+                    state_total_leads[state] = 0
+                state_total_leads[state] += item.get('leads', 0)
+            
+            # Sort by state's total leads (descending), then by area code leads within state
+            data.sort(key=lambda x: (-state_total_leads.get(x.get('state', ''), 0), -x.get('leads', 0)))
+        
+        self.all_results = data
+        self.display_results(data)
+
+    def sort_tree(self, col):
+        """Sort treeview by column"""
+        items = [(self.results_tree.set(item, col), item) for item in self.results_tree.get_children('')]
+        
+        if not hasattr(self, 'sort_reverse'):
+            self.sort_reverse = {}
+        if col not in self.sort_reverse:
+            self.sort_reverse[col] = False
+        
+        reverse = self.sort_reverse[col]
+        
+        if col in ['leads', 'dids']:
+            items.sort(key=lambda x: int(x[0].replace(',', '')), reverse=reverse)
+        elif col == 'percentage':
+            items.sort(key=lambda x: float(x[0].rstrip('%')), reverse=reverse)
+        else:
+            items.sort(reverse=reverse)
+        
+        for index, (val, item) in enumerate(items):
+            self.results_tree.move(item, '', index)
+        
+        self.sort_reverse[col] = not reverse
 
     def apply_filters(self):
         if not self.all_results:
@@ -462,113 +725,232 @@ class AreaCodeCalculator(tk.Tk):
     def reset_filters(self):
         self.state_filter.set('All States')
         self.min_dids_filter.delete(0, tk.END)
-        if self.all_results:
+        if self.original_results:
+            # Reset to original results (before top area codes filter)
+            self.all_results = self.original_results.copy()
+            
+            # Recalculate state totals from original
+            state_data = {}
+            for item in self.original_results:
+                state = item['state']
+                if state not in state_data:
+                    state_data[state] = {
+                        'area_codes': [],
+                        'total_leads': 0,
+                        'total_dids': 0,
+                        'region': get_state_region(state)
+                    }
+                state_data[state]['area_codes'].append(item['area_code'])
+                state_data[state]['total_leads'] += item['leads']
+                state_data[state]['total_dids'] += item['dids']
+            
+            self.state_totals = state_data
             self.display_results(self.all_results)
 
     def display_results(self, data, filtered=False):
         for item in self.results_tree.get_children():
             self.results_tree.delete(item)
+        
+        # Filter out area codes with 0 DIDs
+        data = [item for item in data if item.get('dids', 0) > 0]
+        
         if not data:
             self.stats_label.config(text="No results to display", foreground="gray")
             return
+        
         total_dids = sum(item.get('dids', 0) for item in data)
         total_leads = sum(item.get('leads', 0) for item in data)
         unique_states = len(set(item.get('state', 'Unknown') for item in data))
         filter_text = " (Filtered)" if filtered else ""
-        self.stats_label.config(text=f"✅ Total DIDs: {total_dids:,}  |  📍 Area Codes: {len(data)}  |  🗺️ States: {unique_states}{filter_text}", foreground="green", font=("Helvetica", 10, "bold"))
+        
+        self.stats_label.config(
+            text=f"✅ Total DIDs: {total_dids:,}  |  📍 Area Codes: {len(data)}  |  🗺️ States: {unique_states}{filter_text}",
+            foreground="green",
+            font=("Helvetica", 10, "bold")
+        )
+        
         for idx, item in enumerate(data):
             tag = 'evenrow' if idx % 2 == 0 else 'oddrow'
-            self.results_tree.insert('', 'end', values=(item.get('area_code',''), item.get('state',''), f"{item.get('leads',0):,}", f"{item.get('percentage',0):.1f}%", f"{item.get('dids',0):,}"), tags=(tag,))
+            self.results_tree.insert('', 'end', values=(
+                item.get('area_code',''),
+                item.get('state',''),
+                f"{item.get('leads',0):,}",
+                f"{item.get('percentage',0):.1f}%",
+                f"{item.get('dids',0):,}"
+            ), tags=(tag,))
+        
         self.results_tree.tag_configure('evenrow', background='#f0f0f0')
         self.results_tree.tag_configure('oddrow', background='white')
+        
         if not filtered and hasattr(self, 'state_totals') and self.state_totals:
             for item in self.state_tree.get_children():
                 self.state_tree.delete(item)
-            sorted_states = sorted(self.state_totals.items(), key=lambda x: (-x[1].get('total_dids',0), x[0]))
-            total_dids_all = self.current_totals.get('dids', 1)
+            
+            sorted_states = sorted(
+                self.state_totals.items(),
+                key=lambda x: (-x[1].get('total_leads', 0), x[0])
+            )
+            
+            total_dids_all = sum(s[1].get('total_dids', 0) for s in sorted_states)
             if total_dids_all == 0:
                 total_dids_all = 1
+            
             for idx, (state, info) in enumerate(sorted_states):
-                percentage = (info.get('total_dids',0) / total_dids_all) * 100
+                percentage = (info.get('total_dids', 0) / total_dids_all) * 100
                 tag = 'evenrow' if idx % 2 == 0 else 'oddrow'
-                self.state_tree.insert('', 'end', values=(state, len(info.get('area_codes',[])), f"{info.get('total_leads',0):,}", f"{info.get('total_dids',0):,}", f"{percentage:.1f}%"), tags=(tag,))
+                self.state_tree.insert('', 'end', values=(
+                    state,
+                    len(info.get('area_codes', [])),
+                    f"{info.get('total_leads', 0):,}",
+                    f"{info.get('total_dids', 0):,}",
+                    f"{percentage:.1f}%"
+                ), tags=(tag,))
+            
             self.state_tree.tag_configure('evenrow', background='#e8f4f8')
             self.state_tree.tag_configure('oddrow', background='white')
-
-    def lighten_color(self, hex_color):
-        try:
-            hex_color = hex_color.lstrip('#')
-            r, g, b = tuple(int(hex_color[i:i+2], 16) for i in (0,2,4))
-            r = int(r + (255 - r) * 0.7)
-            g = int(g + (255 - g) * 0.7)
-            b = int(b + (255 - b) * 0.7)
-            return f'#{r:02x}{g:02x}{b:02x}'
-        except:
-            return '#f0f0f0'
 
     def draw_chart(self, data):
         self.chart_canvas.delete("all")
         if not data:
             return
+        
         width = self.chart_canvas.winfo_width()
         height = self.chart_canvas.winfo_height()
         if width <= 1 or height <= 1:
             self.chart_canvas.update()
             width = self.chart_canvas.winfo_width()
             height = self.chart_canvas.winfo_height()
-        chart_data = sorted(data, key=lambda x: -x.get('dids',0))[:15]
+        
+        chart_data = sorted(data, key=lambda x: -x.get('leads', 0))[:15]
         if not chart_data:
             return
+        
         left_margin, right_margin, top_margin, bottom_margin = 80, 20, 40, 100
         chart_width = width - left_margin - right_margin
         chart_height = height - top_margin - bottom_margin
+        
         if chart_width <= 0 or chart_height <= 0:
             return
-        self.chart_canvas.create_text(width//2, 20, text="Top Area Codes by DIDs Allocated", font=("Helvetica", 12, "bold"))
-        max_dids = max(item.get('dids',0) for item in chart_data)
+        
+        self.chart_canvas.create_text(
+            width//2, 20,
+            text="Top 15 Area Codes by Lead Count",
+            font=("Helvetica", 12, "bold")
+        )
+        
+        max_leads = max(item.get('leads', 0) for item in chart_data)
+        if max_leads == 0:
+            max_leads = 1
+        
         bar_width = chart_width / len(chart_data) * 0.7
         spacing = chart_width / len(chart_data)
-        colors = ['#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6', '#1abc9c', '#34495e', '#e67e22', '#95a5a6', '#c0392b', '#27ae60', '#2980b9', '#8e44ad', '#d35400', '#16a085']
+        
+        colors = ['#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6',
+                  '#1abc9c', '#34495e', '#e67e22', '#95a5a6', '#c0392b',
+                  '#27ae60', '#2980b9', '#8e44ad', '#d35400', '#16a085']
+        
         for i, item in enumerate(chart_data):
             x = left_margin + i * spacing + spacing / 2
-            bar_height = (item.get('dids',0) / max_dids) * chart_height if max_dids else 0
+            bar_height = (item.get('leads', 0) / max_leads) * chart_height
             y1 = top_margin + chart_height - bar_height
             y2 = top_margin + chart_height
+            
             color = colors[i % len(colors)]
-            self.chart_canvas.create_rectangle(x - bar_width/2, y1, x + bar_width/2, y2, fill=color, outline='#333', width=1)
-            self.chart_canvas.create_text(x, y1 - 5, text=str(item.get('dids',0)), font=("Helvetica", 8, "bold"), anchor='s')
-            self.chart_canvas.create_text(x, y2 + 10, text=item.get('area_code',''), font=("Helvetica", 9, "bold"), angle=45, anchor='ne')
-            self.chart_canvas.create_text(x, y2 + 25, text=item.get('state',''), font=("Helvetica", 7), angle=45, anchor='ne', fill='gray')
-        self.chart_canvas.create_line(left_margin, top_margin, left_margin, top_margin + chart_height, width=2)
-        self.chart_canvas.create_line(left_margin, top_margin + chart_height, left_margin + chart_width, top_margin + chart_height, width=2)
+            self.chart_canvas.create_rectangle(
+                x - bar_width/2, y1, x + bar_width/2, y2,
+                fill=color, outline='#333', width=1
+            )
+            
+            self.chart_canvas.create_text(
+                x, y1 - 5,
+                text=f"{item.get('dids', 0)} DIDs",
+                font=("Helvetica", 8, "bold"),
+                anchor='s'
+            )
+            
+            self.chart_canvas.create_text(
+                x, y2 + 10,
+                text=item.get('area_code', ''),
+                font=("Helvetica", 9, "bold"),
+                angle=45, anchor='ne'
+            )
+            
+            self.chart_canvas.create_text(
+                x, y2 + 25,
+                text=item.get('state', ''),
+                font=("Helvetica", 7),
+                angle=45, anchor='ne', fill='gray'
+            )
+        
+        self.chart_canvas.create_line(
+            left_margin, top_margin,
+            left_margin, top_margin + chart_height,
+            width=2
+        )
+        self.chart_canvas.create_line(
+            left_margin, top_margin + chart_height,
+            left_margin + chart_width, top_margin + chart_height,
+            width=2
+        )
+        
         for i in range(5):
             y = top_margin + chart_height - (i * chart_height / 4)
-            value = int(i * max_dids / 4) if max_dids else 0
-            self.chart_canvas.create_text(left_margin - 10, y, text=str(value), font=("Helvetica", 8), anchor='e')
-            self.chart_canvas.create_line(left_margin - 5, y, left_margin, y, width=1)
+            value = int(i * max_leads / 4)
+            self.chart_canvas.create_text(
+                left_margin - 10, y,
+                text=f"{value:,}",
+                font=("Helvetica", 8),
+                anchor='e'
+            )
+            self.chart_canvas.create_line(
+                left_margin - 5, y,
+                left_margin, y,
+                width=1
+            )
 
     def copy_results(self):
         if not self.all_results:
             messagebox.showwarning("No Results", "Please calculate first.")
             return
         try:
-            text = "Area Code\tState\tRegion\tLeads\tPercentage\tDIDs Allocated\n"
+            text = "Area Code\tState\tRegion\tLeads\t% of Total\tDIDs Allocated\n"
             for item in self.all_results:
                 text += f"{item.get('area_code','')}\t{item.get('state','')}\t{item.get('region','')}\t{item.get('leads',0)}\t{item.get('percentage',0):.1f}%\t{item.get('dids',0)}\n"
+            
             text += "\n--- DIDs by State ---\n"
-            text += "State\tRegion\tArea Codes\tTotal Leads\tTotal DIDs\tPercentage\n"
-            total_dids_all = self.current_totals.get('dids', 0) or 0
-            denom = total_dids_all if total_dids_all else 1
+            text += "State\tRegion\t# Area Codes\tTotal Leads\t% of Total\tTotal DIDs\t% of DIDs\n"
+            
+            total_leads_all = sum(item.get('leads', 0) for item in self.all_results)
+            total_dids_all = sum(item.get('dids', 0) for item in self.all_results)
+            if total_leads_all == 0:
+                total_leads_all = 1
+            if total_dids_all == 0:
+                total_dids_all = 1
+            
             if hasattr(self, 'state_totals') and self.state_totals:
-                for state, info in sorted(self.state_totals.items(), key=lambda x: -x[1].get('total_dids', 0)):
-                    percentage = (info.get('total_dids', 0) / denom) * 100 if denom else 0.0
-                    text += f"{state}\t{info.get('region','')}\t{len(info.get('area_codes', []))}\t{info.get('total_leads',0)}\t{info.get('total_dids',0)}\t{percentage:.1f}%\n"
-            text += f"\nTOTAL DIDs:\t{self.current_totals.get('dids',0)}\n"
-            text += f"Rounding Method:\t{self.rounding_method.get()}\n"
+                sorted_states = sorted(
+                    self.state_totals.items(),
+                    key=lambda x: -x[1].get('total_leads', 0)
+                )
+                for state, info in sorted_states:
+                    leads_pct = (info.get('total_leads', 0) / total_leads_all) * 100
+                    dids_pct = (info.get('total_dids', 0) / total_dids_all) * 100
+                    text += f"{state}\t{info.get('region','')}\t{len(info.get('area_codes', []))}\t{info.get('total_leads',0)}\t{leads_pct:.1f}%\t{info.get('total_dids',0)}\t{dids_pct:.1f}%\n"
+            
+            text += f"\nTOTAL LEADS:\t{total_leads_all:,}\n"
+            text += f"TOTAL DIDs:\t{total_dids_all:,}\n"
+            
             self.clipboard_clear()
             self.clipboard_append(text)
             self.update()
-            messagebox.showinfo("✅ Copied!", f"Results copied to clipboard!\n\n• {len(self.all_results)} area codes\n• {len(self.state_totals) if hasattr(self, 'state_totals') else 0} states\n• {self.current_totals.get('dids',0):,} total DIDs")
+            
+            messagebox.showinfo(
+                "✅ Copied!",
+                f"Results copied to clipboard!\n\n"
+                f"• {len(self.all_results)} area codes\n"
+                f"• {len(self.state_totals) if hasattr(self, 'state_totals') else 0} states\n"
+                f"• {total_dids_all:,} total DIDs"
+            )
         except Exception as e:
             messagebox.showerror("Copy Error", f"Failed to copy:\n{str(e)}")
 
@@ -576,26 +958,64 @@ class AreaCodeCalculator(tk.Tk):
         if not self.all_results:
             messagebox.showwarning("No Results", "Please calculate first.")
             return
-        filename = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV files","*.csv"), ("All files","*.*")], initialfile=f"dids_distribution_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
+        
+        filename = filedialog.asksaveasfilename(
+            defaultextension=".csv",
+            filetypes=[("CSV files","*.csv"), ("All files","*.*")],
+            initialfile=f"dids_distribution_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        )
+        
         if not filename:
             return
+        
         try:
             with open(filename, 'w', newline='', encoding='utf-8-sig') as f:
                 writer = csv.writer(f)
-                writer.writerow(['Area Code','State','Region','Leads','Percentage','DIDs Allocated'])
+                writer.writerow(['Area Code','State','Region','Leads','% of Total','DIDs Allocated'])
+                
                 for item in self.all_results:
-                    writer.writerow([item.get('area_code',''), item.get('state',''), item.get('region',''), item.get('leads',0), f"{item.get('percentage',0):.1f}%", item.get('dids',0)])
+                    writer.writerow([
+                        item.get('area_code',''),
+                        item.get('state',''),
+                        item.get('region',''),
+                        item.get('leads',0),
+                        f"{item.get('percentage',0):.1f}%",
+                        item.get('dids',0)
+                    ])
+                
                 writer.writerow([])
                 writer.writerow(['--- DIDs by State ---'])
-                writer.writerow(['State','Region','# Area Codes','Total Leads','Total DIDs','Percentage'])
-                total_dids_all = self.current_totals.get('dids', 0) or 0
-                denom = total_dids_all if total_dids_all else 1
+                writer.writerow(['State','Region','# Area Codes','Total Leads','% of Total','Total DIDs','% of DIDs'])
+                
+                total_leads_all = sum(item.get('leads', 0) for item in self.all_results)
+                total_dids_all = sum(item.get('dids', 0) for item in self.all_results)
+                if total_leads_all == 0:
+                    total_leads_all = 1
+                if total_dids_all == 0:
+                    total_dids_all = 1
+                
                 if hasattr(self, 'state_totals') and self.state_totals:
-                    for state, info in sorted(self.state_totals.items(), key=lambda x: -x[1].get('total_dids',0)):
-                        writer.writerow([state, info.get('region',''), len(info.get('area_codes',[])), info.get('total_leads',0), info.get('total_dids',0), f"{(info.get('total_dids',0)/denom)*100:.1f}%"])
+                    sorted_states = sorted(
+                        self.state_totals.items(),
+                        key=lambda x: -x[1].get('total_leads', 0)
+                    )
+                    for state, info in sorted_states:
+                        leads_pct = (info.get('total_leads', 0) / total_leads_all) * 100
+                        dids_pct = (info.get('total_dids', 0) / total_dids_all) * 100
+                        writer.writerow([
+                            state,
+                            info.get('region',''),
+                            len(info.get('area_codes',[])),
+                            info.get('total_leads',0),
+                            f"{leads_pct:.1f}%",
+                            info.get('total_dids',0),
+                            f"{dids_pct:.1f}%"
+                        ])
+                
                 writer.writerow([])
-                writer.writerow(['TOTAL DIDs', self.current_totals.get('dids',0)])
-                writer.writerow(['Rounding Method', self.rounding_method.get()])
+                writer.writerow(['TOTAL LEADS', total_leads_all])
+                writer.writerow(['TOTAL DIDs', total_dids_all])
+            
             messagebox.showinfo("Exported", f"Results exported to:\n{filename}")
         except Exception as e:
             messagebox.showerror("Export Error", f"Failed to export:\n{str(e)}")

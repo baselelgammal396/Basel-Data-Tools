@@ -10,6 +10,19 @@ try:
 except ImportError:
     TTKBOOTSTRAP_AVAILABLE = False
 
+# --- Added run_script helper for PyInstaller compatibility ---
+def run_script(script_name):
+    """Run a bundled script whether running from source or a PyInstaller EXE.
+    Use this helper when launching internal tools so they work after packaging.
+    """
+    base_path = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+    script_path = os.path.join(base_path, script_name)
+    try:
+        subprocess.Popen([sys.executable, script_path])
+    except Exception:
+        # Fallback: try running with plain script path (older environments)
+        subprocess.Popen([script_path])
+
 class SplitOptionsDialog(tk.Toplevel):
     """Dialog to choose split method"""
     def __init__(self, parent):
@@ -149,7 +162,7 @@ class CallgeeksLauncher(tk.Tk):
         self.title("Basel Data Tools — Real Estate Lead Management Suite")
         
         # Set window size
-        self.geometry("900x800")
+        self.geometry("900x900")
         self.resizable(True, True)
         
         # Configure window background
@@ -164,12 +177,13 @@ class CallgeeksLauncher(tk.Tk):
         self.split_records_script = "split_by_records.pyw"
         self.area_code_script = "area_code_analysis.pyw"
         self.dids_calculator_script = "DIDs_Calculator.pyw"
+        self.exclusion_script = "advanced_exclusion_tool.pyw"
         
         # Center window on screen
         self.update_idletasks()
-        x = (self.winfo_screenwidth() // 2) - (450)
+        x = (self.winfo_screenwidth() // 2) - (400)
         y = (self.winfo_screenheight() // 2) - (400)
-        self.geometry(f"900x800+{x}+{y}")
+        self.geometry(f"900x900+{x}+{y}")
         
         # Bind F11 for fullscreen toggle
         self.bind('<F11>', self.toggle_fullscreen)
@@ -232,6 +246,8 @@ class CallgeeksLauncher(tk.Tk):
              self.run_compile_script, "#2ecc71"),
             ("📍", "Split Files", "Segment leads by state, city, list source, or record count", 
              self.show_split_options, "#e74c3c"),
+            ("🔍", "Advanced Exclusion", "Remove records based on exclusion lists with detailed tracking", 
+             self.run_exclusion_script, "#c0392b"),
             ("📊", "Area Code Analysis", "Analyze geographic distribution of property leads", 
              self.run_area_code_script, "#f39c12"),
             ("📞", "DIDs Calculator", "Calculate phone number allocations for calling campaigns", 
@@ -398,6 +414,9 @@ class CallgeeksLauncher(tk.Tk):
     
     def run_dids_calculator_script(self):
         self.run_script(self.dids_calculator_script, "DIDs Calculator")
+    
+    def run_exclusion_script(self):
+        self.run_script(self.exclusion_script, "Advanced Exclusion Tool")
 
 if __name__ == "__main__":
     app = CallgeeksLauncher()

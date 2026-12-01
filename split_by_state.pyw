@@ -47,7 +47,7 @@ class StateSelectionDialog(tk.Toplevel):
         self.include_others = False
         
         self.title("Select States to Split")
-        self.geometry("650x650")
+        self.geometry("700x800")
         self.transient(parent)
         self.grab_set()
         self.protocol("WM_DELETE_WINDOW", self.on_cancel)

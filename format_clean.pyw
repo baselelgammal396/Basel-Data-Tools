@@ -7,10 +7,15 @@ import pandas as pd
 import tkinter as tk
 from tkinter import messagebox, filedialog
 from tkinter import StringVar, BooleanVar
-from ttkbootstrap import Style
 from tkinter import ttk
 import threading
 import sys
+
+try:
+    from ttkbootstrap import Style
+    TTKBOOTSTRAP_AVAILABLE = True
+except ImportError:
+    TTKBOOTSTRAP_AVAILABLE = False
 
 # ------------------------------
 # Version Management
@@ -162,49 +167,68 @@ class SaveLocationDialog(tk.Toplevel):
         self.single_folder = None
         
         self.title("Choose Save Location")
-        self.geometry("500x300")
+        self.geometry("650x550")
         self.transient(parent)
         self.grab_set()
         self.resizable(False, False)
         self.protocol("WM_DELETE_WINDOW", self.on_cancel)
+        self.configure(bg='#f5f6fa')
         
-        main_frame = ttk.Frame(self, padding=20)
-        main_frame.pack(fill="both", expand=True)
+        main_frame = tk.Frame(self, bg='#f5f6fa')
+        main_frame.pack(fill="both", expand=True, padx=30, pady=25)
         
-        title = ttk.Label(main_frame, text="Where should formatted files be saved?", 
-                         font=("Helvetica", 13, "bold"))
-        title.pack(pady=(0, 15))
+        # Header icon
+        icon = tk.Label(main_frame, text="💾", font=("Segoe UI", 42), bg='#f5f6fa')
+        icon.pack()
         
-        info = ttk.Label(main_frame, 
-                        text=f"You're about to format {num_files} file(s).\nChoose how you'd like to save the output:",
-                        font=("Helvetica", 10))
-        info.pack(pady=(0, 20))
+        title = tk.Label(main_frame, text="Choose Save Location", 
+                        font=("Segoe UI", 18, "bold"), bg='#f5f6fa', fg='#2c3e50')
+        title.pack(pady=(10, 5))
+        
+        info = tk.Label(main_frame, 
+                       text=f"You're about to format {num_files} file(s).\nChoose how you'd like to save the output:",
+                       font=("Segoe UI", 10), bg='#f5f6fa', fg='#7f8c8d')
+        info.pack(pady=(5, 20))
         
         self.mode_var = StringVar(value="default")
         
-        rb_frame = ttk.Frame(main_frame)
+        rb_frame = tk.Frame(main_frame, bg='#f5f6fa')
         rb_frame.pack(fill="x", pady=10)
         
-        default_rb = ttk.Radiobutton(rb_frame, text="📁 Default (Cleaned folder next to each file)", 
-                                    variable=self.mode_var, value="default")
-        default_rb.pack(anchor="w", pady=5)
+        tk.Radiobutton(rb_frame, text="📁 Default (Cleaned folder next to each file)", 
+                      variable=self.mode_var, value="default",
+                      font=("Segoe UI", 10), bg='#f5f6fa', 
+                      activebackground='#f5f6fa').pack(anchor="w", pady=6)
         
-        single_rb = ttk.Radiobutton(rb_frame, text="📂 Single folder for all files", 
-                                   variable=self.mode_var, value="single")
-        single_rb.pack(anchor="w", pady=5)
+        tk.Radiobutton(rb_frame, text="📂 Single folder for all files", 
+                      variable=self.mode_var, value="single",
+                      font=("Segoe UI", 10), bg='#f5f6fa',
+                      activebackground='#f5f6fa').pack(anchor="w", pady=6)
         
         if num_files > 1:
-            custom_rb = ttk.Radiobutton(rb_frame, text="🎯 Choose location for each file individually", 
-                                       variable=self.mode_var, value="custom")
-            custom_rb.pack(anchor="w", pady=5)
+            tk.Radiobutton(rb_frame, text="🎯 Choose location for each file individually", 
+                          variable=self.mode_var, value="custom",
+                          font=("Segoe UI", 10), bg='#f5f6fa',
+                          activebackground='#f5f6fa').pack(anchor="w", pady=6)
         
-        btn_frame = ttk.Frame(main_frame)
+        btn_frame = tk.Frame(main_frame, bg='#f5f6fa')
         btn_frame.pack(pady=20)
         
-        ttk.Button(btn_frame, text="Continue", bootstyle="success", 
-                  command=self.on_continue).pack(side="left", padx=5)
-        ttk.Button(btn_frame, text="Cancel", bootstyle="secondary", 
-                  command=self.on_cancel).pack(side="left", padx=5)
+        tk.Button(btn_frame, text="Continue", command=self.on_continue,
+                 font=("Segoe UI", 10, "bold"), bg='#2ecc71', fg='#ffffff',
+                 relief="flat", padx=25, pady=10, cursor="hand2",
+                 activebackground='#27ae60').pack(side="left", padx=5)
+        
+        tk.Button(btn_frame, text="Cancel", command=self.on_cancel,
+                 font=("Segoe UI", 10, "bold"), bg='#95a5a6', fg='#ffffff',
+                 relief="flat", padx=25, pady=10, cursor="hand2",
+                 activebackground='#7f8c8d').pack(side="left", padx=5)
+        
+        # Center window
+        self.update_idletasks()
+        x = (self.winfo_screenwidth() // 4) - (self.winfo_width() // 4)
+        y = (self.winfo_screenheight() // 4) - (self.winfo_height() // 4)
+        self.geometry(f"+{x}+{y}")
         
         self.focus_force()
         self.wait_window()
@@ -226,7 +250,7 @@ class SaveLocationDialog(tk.Toplevel):
         self.destroy()
 
 # ------------------------------
-# GUI dialogs
+# Mapping Preview Dialog
 # ------------------------------
 class MappingPreview(tk.Toplevel):
     def __init__(self, parent, file_name, mappings, phone_cols, df, custom_columns=None, column_settings=None):
@@ -242,60 +266,80 @@ class MappingPreview(tk.Toplevel):
         self.preview_maximized = False
 
         self.title(f"Mapping Preview - {file_name}")
-        self.geometry("1100x750")
+        self.geometry("1100x825")
         self.transient(parent)
         self.grab_set()
         self.focus_force()
         self.protocol("WM_DELETE_WINDOW", self.on_skip)
+        self.configure(bg='#f5f6fa')
 
-        header = ttk.Label(self, text=f"Column mappings for:\n{file_name}", 
-                          font=("Helvetica", 12, "bold"))
-        header.pack(pady=(12,6))
+        # Header
+        header_frame = tk.Frame(self, bg='#2c3e50')
+        header_frame.pack(fill="x")
+        
+        header_content = tk.Frame(header_frame, bg='#2c3e50')
+        header_content.pack(pady=12, padx=20)
+        
+        tk.Label(header_content, text="📋", font=("Segoe UI", 24), 
+                bg='#2c3e50', fg='#ffffff').pack()
+        
+        tk.Label(header_content, text=f"Column Mappings for: {file_name}", 
+                font=("Segoe UI", 14, "bold"),
+                bg='#2c3e50', fg='#ffffff').pack(pady=(5, 0))
 
-        self.main_container = ttk.Frame(self)
-        self.main_container.pack(fill="both", expand=True, padx=10, pady=5)
+        self.main_container = tk.Frame(self, bg='#f5f6fa')
+        self.main_container.pack(fill="both", expand=True, padx=15, pady=15)
 
         # Left panel - Mappings
-        self.left_frame = ttk.LabelFrame(self.main_container, text="Column Mappings", padding=10)
-        self.left_frame.pack(side="left", fill="both", expand=False, padx=(0,5))
+        self.left_frame = tk.Frame(self.main_container, bg='#ffffff', relief="solid", borderwidth=1)
+        self.left_frame.pack(side="left", fill="both", expand=False, padx=(0,8))
 
-        map_canvas = tk.Canvas(self.left_frame, highlightthickness=0, width=350)
+        left_accent = tk.Frame(self.left_frame, bg='#9b59b6', height=3)
+        left_accent.pack(fill="x")
+        
+        left_header = tk.Frame(self.left_frame, bg='#ffffff')
+        left_header.pack(fill="x", padx=15, pady=12)
+        
+        tk.Label(left_header, text="Column Mappings",
+                font=("Segoe UI", 12, "bold"), bg='#ffffff', fg='#2c3e50').pack(anchor="w")
+
+        map_canvas = tk.Canvas(self.left_frame, highlightthickness=0, width=350, bg='#ffffff')
         map_vsb = ttk.Scrollbar(self.left_frame, orient="vertical", command=map_canvas.yview)
-        map_inner = ttk.Frame(map_canvas)
+        map_inner = tk.Frame(map_canvas, bg='#ffffff')
 
         map_inner.bind("<Configure>", lambda e: map_canvas.configure(scrollregion=map_canvas.bbox("all")))
         map_canvas.create_window((0,0), window=map_inner, anchor="nw")
         map_canvas.configure(yscrollcommand=map_vsb.set)
 
-        map_canvas.pack(side="left", fill="both", expand=True)
-        map_vsb.pack(side="right", fill="y")
+        map_canvas.pack(side="left", fill="both", expand=True, padx=10, pady=(0, 10))
+        map_vsb.pack(side="right", fill="y", pady=(0, 10))
 
-        header_frame = ttk.Frame(map_inner)
-        header_frame.grid(row=0, column=0, sticky="ew", padx=4, pady=4)
-        ttk.Label(header_frame, text="Output Column", width=18, anchor="w", 
-                 font=("Helvetica", 9, "bold")).grid(row=0, column=0, padx=6)
-        ttk.Label(header_frame, text="Mapped From", anchor="w", 
-                 font=("Helvetica", 9, "bold")).grid(row=0, column=1, padx=6)
+        header_frame_inner = tk.Frame(map_inner, bg='#ffffff')
+        header_frame_inner.grid(row=0, column=0, sticky="ew", padx=4, pady=4)
+        tk.Label(header_frame_inner, text="Output Column", width=18, anchor="w", 
+                font=("Segoe UI", 9, "bold"), bg='#ffffff').grid(row=0, column=0, padx=6)
+        tk.Label(header_frame_inner, text="Mapped From", anchor="w", 
+                font=("Segoe UI", 9, "bold"), bg='#ffffff').grid(row=0, column=1, padx=6)
         
         row = 1
         for std in ['First Name','Last Name','Address','City','State','Zip']:
             settings = self.column_settings.get(std, {'enabled': True, 'output_name': std})
             if settings.get('enabled', True):
                 output_name = settings.get('output_name', std)
-                ttk.Label(map_inner, text=output_name, width=18, anchor="w", 
-                         font=("Helvetica", 9)).grid(row=row, column=0, sticky="w", padx=6, pady=4)
+                tk.Label(map_inner, text=output_name, width=18, anchor="w", 
+                        font=("Segoe UI", 9), bg='#ffffff').grid(row=row, column=0, sticky="w", padx=6, pady=4)
                 mapped = self.mappings.get(std) or "(not mapped)"
-                fg = "black" if self.mappings.get(std) else "red"
-                lbl = ttk.Label(map_inner, text=mapped, anchor="w", foreground=fg, 
-                               font=("Helvetica", 9))
+                fg = "#2ecc71" if self.mappings.get(std) else "#e74c3c"
+                lbl = tk.Label(map_inner, text=mapped, anchor="w", foreground=fg, 
+                              font=("Segoe UI", 9), bg='#ffffff')
                 lbl.grid(row=row, column=1, sticky="w", padx=6, pady=4)
                 row += 1
 
         if self.custom_columns:
             row += 1
-            ttk.Label(map_inner, text="Custom Columns:", width=18, anchor="w", 
-                     font=("Helvetica", 9, "bold", "italic")).grid(row=row, column=0, 
-                                                                    sticky="w", padx=6, pady=(8,4))
+            tk.Label(map_inner, text="Custom Columns:", width=18, anchor="w", 
+                    font=("Segoe UI", 9, "bold", "italic"), bg='#ffffff').grid(row=row, column=0, 
+                                                                   sticky="w", padx=6, pady=(8,4))
             row += 1
             for i, col in enumerate(self.custom_columns, start=1):
                 if isinstance(col, dict):
@@ -305,61 +349,84 @@ class MappingPreview(tk.Toplevel):
                     output_name = col
                     source_name = col
                     
-                ttk.Label(map_inner, text=output_name, width=18, anchor="w", 
-                         foreground="blue", font=("Helvetica", 8)).grid(row=row, column=0, 
-                                                                         sticky="w", padx=6, pady=4)
-                ttk.Label(map_inner, text=source_name, anchor="w", foreground="blue", 
-                         font=("Helvetica", 8)).grid(row=row, column=1, sticky="w", padx=6, pady=4)
+                tk.Label(map_inner, text=output_name, width=18, anchor="w", 
+                        foreground="#3498db", font=("Segoe UI", 8), bg='#ffffff').grid(row=row, column=0, 
+                                                                        sticky="w", padx=6, pady=4)
+                tk.Label(map_inner, text=source_name, anchor="w", foreground="#3498db", 
+                        font=("Segoe UI", 8), bg='#ffffff').grid(row=row, column=1, sticky="w", padx=6, pady=4)
                 row += 1
 
         row += 1
         if self.phone_cols:
             for i, pcol in enumerate(self.phone_cols, start=1):
-                ttk.Label(map_inner, text=f"Phone {i}", width=18, anchor="w", 
-                         font=("Helvetica", 9)).grid(row=row, column=0, sticky="w", padx=6, pady=4)
-                ttk.Label(map_inner, text=pcol, anchor="w", 
-                         font=("Helvetica", 9)).grid(row=row, column=1, sticky="w", padx=6, pady=4)
+                tk.Label(map_inner, text=f"Phone {i}", width=18, anchor="w", 
+                        font=("Segoe UI", 9), bg='#ffffff').grid(row=row, column=0, sticky="w", padx=6, pady=4)
+                tk.Label(map_inner, text=pcol, anchor="w", 
+                        font=("Segoe UI", 9), bg='#ffffff').grid(row=row, column=1, sticky="w", padx=6, pady=4)
                 row += 1
         else:
-            ttk.Label(map_inner, text="Phone", width=18, anchor="w", 
-                     font=("Helvetica", 9)).grid(row=row, column=0, sticky="w", padx=6, pady=4)
-            ttk.Label(map_inner, text="(no phone columns found)", anchor="w", foreground="red", 
-                     font=("Helvetica", 9)).grid(row=row, column=1, sticky="w", padx=6, pady=4)
+            tk.Label(map_inner, text="Phone", width=18, anchor="w", 
+                    font=("Segoe UI", 9), bg='#ffffff').grid(row=row, column=0, sticky="w", padx=6, pady=4)
+            tk.Label(map_inner, text="(no phone columns found)", anchor="w", foreground="#e74c3c", 
+                    font=("Segoe UI", 9), bg='#ffffff').grid(row=row, column=1, sticky="w", padx=6, pady=4)
 
         # Right panel - Preview
-        self.right_frame = ttk.LabelFrame(self.main_container, text="Data Preview", padding=10)
-        self.right_frame.pack(side="right", fill="both", expand=True, padx=(5,0))
+        self.right_frame = tk.Frame(self.main_container, bg='#ffffff', relief="solid", borderwidth=1)
+        self.right_frame.pack(side="right", fill="both", expand=True, padx=(8,0))
 
-        preview_btn_frame = ttk.Frame(self.right_frame)
-        preview_btn_frame.pack(pady=10, fill="x")
+        right_accent = tk.Frame(self.right_frame, bg='#3498db', height=3)
+        right_accent.pack(fill="x")
         
-        self.preview_button = ttk.Button(preview_btn_frame, text="📊 Load Preview", 
-                                        command=self.load_preview, bootstyle="info")
+        right_header = tk.Frame(self.right_frame, bg='#ffffff')
+        right_header.pack(fill="x", padx=15, pady=12)
+        
+        tk.Label(right_header, text="Data Preview",
+                font=("Segoe UI", 12, "bold"), bg='#ffffff', fg='#2c3e50').pack(anchor="w")
+
+        preview_btn_frame = tk.Frame(self.right_frame, bg='#ffffff')
+        preview_btn_frame.pack(pady=10, fill="x", padx=15)
+        
+        self.preview_button = tk.Button(preview_btn_frame, text="📊 Load Preview", 
+                                        command=self.load_preview,
+                                        font=("Segoe UI", 9, "bold"), bg='#3498db', fg='#ffffff',
+                                        relief="flat", padx=15, pady=6, cursor="hand2",
+                                        activebackground='#2980b9')
         self.preview_button.pack(side="left", padx=5)
         
-        self.maximize_button = ttk.Button(preview_btn_frame, text="⛶ Maximize Preview", 
-                                         command=self.toggle_maximize_preview, 
-                                         bootstyle="secondary", state="disabled")
+        self.maximize_button = tk.Button(preview_btn_frame, text="⛶ Maximize Preview", 
+                                         command=self.toggle_maximize_preview,
+                                         font=("Segoe UI", 9, "bold"), bg='#95a5a6', fg='#ffffff',
+                                         relief="flat", padx=15, pady=6, cursor="hand2", state="disabled",
+                                         activebackground='#7f8c8d')
         self.maximize_button.pack(side="left", padx=5)
         
-        self.preview_container = ttk.Frame(self.right_frame)
-        self.preview_container.pack(fill="both", expand=True)
+        self.preview_container = tk.Frame(self.right_frame, bg='#ffffff')
+        self.preview_container.pack(fill="both", expand=True, padx=15, pady=(0, 15))
         
-        ttk.Label(self.preview_container, text="Click 'Load Preview' to view data", 
-                 font=("Helvetica", 10), foreground="gray").pack(pady=50)
+        tk.Label(self.preview_container, text="Click 'Load Preview' to view data", 
+                font=("Segoe UI", 10), foreground="#7f8c8d", bg='#ffffff').pack(pady=50)
 
         # Action buttons
-        btn_frame = ttk.Frame(self)
-        btn_frame.pack(pady=10)
-        ttk.Button(btn_frame, text="Accept", bootstyle="success", 
-                  command=self.on_accept).grid(row=0, column=0, padx=8)
-        ttk.Button(btn_frame, text="Customize", bootstyle="info", 
-                  command=self.on_customize).grid(row=0, column=1, padx=8)
-        ttk.Button(btn_frame, text="Skip", bootstyle="danger", 
-                  command=self.on_skip).grid(row=0, column=2, padx=8)
+        btn_frame = tk.Frame(self, bg='#f5f6fa')
+        btn_frame.pack(pady=15)
         
-        footer = ttk.Label(self, text="© 2025 Basel Hassan", 
-                          font=("Helvetica", 8), foreground="gray")
+        tk.Button(btn_frame, text="✓ Accept", command=self.on_accept,
+                 font=("Segoe UI", 10, "bold"), bg='#2ecc71', fg='#ffffff',
+                 relief="flat", padx=25, pady=10, cursor="hand2",
+                 activebackground='#27ae60').grid(row=0, column=0, padx=5)
+        
+        tk.Button(btn_frame, text="⚙️ Customize", command=self.on_customize,
+                 font=("Segoe UI", 10, "bold"), bg='#3498db', fg='#ffffff',
+                 relief="flat", padx=25, pady=10, cursor="hand2",
+                 activebackground='#2980b9').grid(row=0, column=1, padx=5)
+        
+        tk.Button(btn_frame, text="⏭️ Skip", command=self.on_skip,
+                 font=("Segoe UI", 10, "bold"), bg='#e74c3c', fg='#ffffff',
+                 relief="flat", padx=25, pady=10, cursor="hand2",
+                 activebackground='#c0392b').grid(row=0, column=2, padx=5)
+        
+        footer = tk.Label(self, text="© 2025 Basel Hassan", 
+                         font=("Segoe UI", 8), foreground="#95a5a6", bg='#f5f6fa')
         footer.pack(pady=(5,10))
 
         self.focus_force()
@@ -367,19 +434,17 @@ class MappingPreview(tk.Toplevel):
 
     def toggle_maximize_preview(self):
         if self.preview_maximized:
-            # Restore normal view
-            self.left_frame.pack(side="left", fill="both", expand=False, padx=(0,5))
-            self.right_frame.pack(side="right", fill="both", expand=True, padx=(5,0))
+            self.left_frame.pack(side="left", fill="both", expand=False, padx=(0,8))
+            self.right_frame.pack(side="right", fill="both", expand=True, padx=(8,0))
             self.maximize_button.config(text="⛶ Maximize Preview")
-            self.geometry("1100x750")
+            self.geometry("1100x825")
             self.preview_maximized = False
         else:
-            # Maximize preview
             self.left_frame.pack_forget()
             self.right_frame.pack_forget()
             self.right_frame.pack(fill="both", expand=True, padx=0)
             self.maximize_button.config(text="⛶ Restore View")
-            self.geometry("1400x850")
+            self.geometry("1500x900")
             self.preview_maximized = True
 
     def load_preview(self):
@@ -389,19 +454,15 @@ class MappingPreview(tk.Toplevel):
         for widget in self.preview_container.winfo_children():
             widget.destroy()
         
-        # Create frame container for tree and scrollbars
-        tree_container = ttk.Frame(self.preview_container)
+        tree_container = tk.Frame(self.preview_container, bg='#ffffff')
         tree_container.pack(fill="both", expand=True)
         
-        # Configure grid weights
         tree_container.grid_rowconfigure(0, weight=1)
         tree_container.grid_columnconfigure(0, weight=1)
         
-        # Create scrollbars
         vsb = ttk.Scrollbar(tree_container, orient="vertical")
         hsb = ttk.Scrollbar(tree_container, orient="horizontal")
         
-        # Create treeview with optimized settings
         tree = ttk.Treeview(tree_container,
                            show='tree headings',
                            yscrollcommand=vsb.set,
@@ -409,30 +470,24 @@ class MappingPreview(tk.Toplevel):
                            height=22,
                            selectmode='browse')
         
-        # Configure scrollbars
         vsb.config(command=tree.yview)
         hsb.config(command=tree.xview)
         
-        # Grid layout
         tree.grid(row=0, column=0, sticky="nsew")
         vsb.grid(row=0, column=1, sticky="ns")
         hsb.grid(row=1, column=0, sticky="ew")
 
-        # Load data (30 rows for optimal performance)
         preview_df = self.df.head(30)
         columns = list(preview_df.columns)
         tree['columns'] = columns
         
-        # Configure columns
         tree.column('#0', width=50, minwidth=50, stretch=False, anchor='center')
         tree.heading('#0', text='#')
         
         for col in columns:
-            # Optimal column width calculation
             header_width = len(str(col)) * 8
             max_content_width = 100
             
-            # Sample first 10 rows for width (faster)
             for val in preview_df[col].head(10):
                 if pd.notna(val):
                     max_content_width = max(max_content_width, min(len(str(val)) * 7, 200))
@@ -441,11 +496,9 @@ class MappingPreview(tk.Toplevel):
             tree.column(col, width=col_width, minwidth=80, stretch=True)
             tree.heading(col, text=col, anchor='w')
         
-        # Alternating row colors
         tree.tag_configure('oddrow', background='white')
         tree.tag_configure('evenrow', background='#f8f9fa')
         
-        # Insert data efficiently
         for idx, row in preview_df.iterrows():
             values = []
             for col in columns:
@@ -454,7 +507,6 @@ class MappingPreview(tk.Toplevel):
                     values.append('')
                 else:
                     str_val = str(val)
-                    # Truncate long values
                     if len(str_val) > 50:
                         str_val = str_val[:47] + "..."
                     values.append(str_val)
@@ -462,10 +514,9 @@ class MappingPreview(tk.Toplevel):
             tag = 'evenrow' if idx % 2 == 0 else 'oddrow'
             tree.insert('', 'end', text=str(idx+1), values=values, tags=(tag,))
         
-        # Bind mousewheel only to tree widget (prevents frame scrolling issues)
         def on_tree_scroll(event):
             tree.yview_scroll(int(-1*(event.delta/120)), "units")
-            return "break"  # Prevent event propagation
+            return "break"
         
         def on_tree_hscroll(event):
             tree.xview_scroll(int(-1*(event.delta/120)), "units")
@@ -474,16 +525,15 @@ class MappingPreview(tk.Toplevel):
         tree.bind("<MouseWheel>", on_tree_scroll)
         tree.bind("<Shift-MouseWheel>", on_tree_hscroll)
         
-        # Info footer
-        info_frame = ttk.Frame(self.preview_container)
+        info_frame = tk.Frame(self.preview_container, bg='#ffffff')
         info_frame.pack(fill="x", pady=(8,0))
         
         total_rows = len(self.df)
         shown_rows = len(preview_df)
         info_text = f"Showing {shown_rows} of {total_rows:,} total rows  |  {len(columns)} columns"
         
-        ttk.Label(info_frame, text=info_text, 
-                 font=("Helvetica", 9), foreground="gray").pack()
+        tk.Label(info_frame, text=info_text, 
+                font=("Segoe UI", 9), foreground="#7f8c8d", bg='#ffffff').pack()
         
         self.preview_button.config(state="normal", text="✓ Preview Loaded")
         self.maximize_button.config(state="normal")
@@ -508,6 +558,9 @@ class MappingPreview(tk.Toplevel):
         self.destroy()
 
 
+# ------------------------------
+# Mapping Customizer Dialog
+# ------------------------------
 class MappingCustomizer(tk.Toplevel):
     def __init__(self, parent, mappings, phone_cols, df, custom_columns=None, column_settings=None):
         super().__init__(parent)
@@ -520,20 +573,32 @@ class MappingCustomizer(tk.Toplevel):
         self.result = None
 
         self.title("Customize Column Mappings")
-        self.geometry("900x700")
+        self.geometry("800x900")
         self.transient(parent)
         self.grab_set()
         self.protocol("WM_DELETE_WINDOW", self.on_cancel)
+        self.configure(bg='#f5f6fa')
 
-        container = ttk.Frame(self, padding=12)
-        container.pack(fill="both", expand=True)
+        # Header
+        header_frame = tk.Frame(self, bg='#2c3e50')
+        header_frame.pack(fill="x")
+        
+        header_content = tk.Frame(header_frame, bg='#2c3e50')
+        header_content.pack(pady=12, padx=20)
+        
+        tk.Label(header_content, text="⚙️", font=("Segoe UI", 24), 
+                bg='#2c3e50', fg='#ffffff').pack()
+        
+        tk.Label(header_content, text="Customize Column Mappings", 
+                font=("Segoe UI", 14, "bold"),
+                bg='#2c3e50', fg='#ffffff').pack(pady=(5, 0))
 
-        ttk.Label(container, text="Customize column mappings and output names", 
-                 font=("Helvetica", 12, "bold")).pack(anchor="w", pady=(0,8))
+        container = tk.Frame(self, bg='#f5f6fa')
+        container.pack(fill="both", expand=True, padx=20, pady=15)
 
-        canvas = tk.Canvas(container, highlightthickness=0)
+        canvas = tk.Canvas(container, highlightthickness=0, bg='#f5f6fa')
         vsb = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
-        self.inner = ttk.Frame(canvas)
+        self.inner = tk.Frame(canvas, bg='#f5f6fa')
         self.inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0,0), window=self.inner, anchor="nw")
         canvas.configure(yscrollcommand=vsb.set)
@@ -556,9 +621,9 @@ class MappingCustomizer(tk.Toplevel):
         self.non_phone_columns = [c for c in all_columns if c not in self.phone_columns]
 
         self.current_row = 0
-        ttk.Label(self.inner, text="Enable", width=8, font=("Helvetica", 9, "bold")).grid(row=self.current_row, column=0, sticky="w", padx=6, pady=4)
-        ttk.Label(self.inner, text="Output Name", width=18, font=("Helvetica", 9, "bold")).grid(row=self.current_row, column=1, sticky="w", padx=6, pady=4)
-        ttk.Label(self.inner, text="Source Column", width=50, font=("Helvetica", 9, "bold")).grid(row=self.current_row, column=2, sticky="w", padx=6, pady=4)
+        tk.Label(self.inner, text="Enable", width=8, font=("Segoe UI", 9, "bold"), bg='#f5f6fa').grid(row=self.current_row, column=0, sticky="w", padx=6, pady=4)
+        tk.Label(self.inner, text="Output Name", width=18, font=("Segoe UI", 9, "bold"), bg='#f5f6fa').grid(row=self.current_row, column=1, sticky="w", padx=6, pady=4)
+        tk.Label(self.inner, text="Source Column", width=50, font=("Segoe UI", 9, "bold"), bg='#f5f6fa').grid(row=self.current_row, column=2, sticky="w", padx=6, pady=4)
         self.current_row += 1
         
         fields = ['First Name','Last Name','Address','City','State','Zip']
@@ -568,7 +633,7 @@ class MappingCustomizer(tk.Toplevel):
         
         for field in fields:
             enable_var = BooleanVar(value=self.column_settings.get(field, {}).get('enabled', True))
-            chk = ttk.Checkbutton(self.inner, variable=enable_var)
+            chk = tk.Checkbutton(self.inner, variable=enable_var, bg='#f5f6fa', activebackground='#f5f6fa')
             chk.grid(row=self.current_row, column=0, sticky="w", padx=6, pady=6)
             self.enable_vars[field] = enable_var
             
@@ -592,23 +657,24 @@ class MappingCustomizer(tk.Toplevel):
         self.current_row += 1
         
         self.custom_section_row = self.current_row
-        ttk.Label(self.inner, text="Custom Columns (added before Phone):", 
-                 font=("Helvetica",10,"bold")).grid(row=self.current_row, column=0, columnspan=3, sticky="w", padx=6, pady=(8,4))
+        tk.Label(self.inner, text="Custom Columns (added before Phone):", 
+                font=("Segoe UI",10,"bold"), bg='#f5f6fa').grid(row=self.current_row, column=0, columnspan=3, sticky="w", padx=6, pady=(8,4))
         self.current_row += 1
         
         self.custom_start_row = self.current_row
         self.custom_column_widgets = []
         
-        # Load existing custom columns with their names
         for col_info in self.custom_columns:
             if isinstance(col_info, dict):
                 self._add_custom_column_row(col_info.get('source'), col_info.get('name'))
             else:
-                # Legacy format: just column name
                 self._add_custom_column_row(col_info, col_info)
         
         self.add_button_row = self.custom_start_row + len(self.custom_column_widgets)
-        self.add_button = ttk.Button(self.inner, text="+ Add Custom Column", command=self._add_custom_column_row)
+        self.add_button = tk.Button(self.inner, text="+ Add Custom Column", command=self._add_custom_column_row,
+                                    font=("Segoe UI", 9, "bold"), bg='#3498db', fg='#ffffff',
+                                    relief="flat", padx=15, pady=6, cursor="hand2",
+                                    activebackground='#2980b9')
         self.add_button.grid(row=self.add_button_row, column=0, columnspan=3, pady=8, padx=6, sticky="w")
         
         self.separator2_row = self.add_button_row + 1
@@ -616,7 +682,7 @@ class MappingCustomizer(tk.Toplevel):
         self.separator2.grid(row=self.separator2_row, column=0, columnspan=4, sticky="ew", padx=6, pady=12)
 
         self.phone_section_row = self.separator2_row + 1
-        self.phone_label = ttk.Label(self.inner, text="Phone Columns:", font=("Helvetica",10,"bold"))
+        self.phone_label = tk.Label(self.inner, text="Phone Columns:", font=("Segoe UI",10,"bold"), bg='#f5f6fa')
         self.phone_label.grid(row=self.phone_section_row, column=0, columnspan=3, sticky="w", padx=6, pady=(8,4))
         
         self.phone_start_row = self.phone_section_row + 1
@@ -625,7 +691,7 @@ class MappingCustomizer(tk.Toplevel):
         
         for i in range(5):
             row = self.phone_start_row + i
-            lbl = ttk.Label(self.inner, text=f"Phone {i+1}:", width=18)
+            lbl = tk.Label(self.inner, text=f"Phone {i+1}:", width=18, bg='#f5f6fa')
             lbl.grid(row=row, column=1, sticky="w", padx=6, pady=6)
             
             var = StringVar()
@@ -637,13 +703,21 @@ class MappingCustomizer(tk.Toplevel):
             self.phone_vars.append(var)
             self.phone_widgets.append({'label': lbl, 'combo': comb, 'row': row})
 
-        btn_frame = ttk.Frame(self)
-        btn_frame.pack(pady=10)
-        ttk.Button(btn_frame, text="Apply", bootstyle="success", command=self.on_apply).grid(row=0, column=0, padx=8)
-        ttk.Button(btn_frame, text="Cancel", bootstyle="secondary", command=self.on_cancel).grid(row=0, column=1, padx=8)
+        btn_frame = tk.Frame(self, bg='#f5f6fa')
+        btn_frame.pack(pady=15)
         
-        footer = ttk.Label(self, text="© 2025 Basel Hassan", 
-                          font=("Helvetica", 8), foreground="gray")
+        tk.Button(btn_frame, text="✓ Apply", command=self.on_apply,
+                 font=("Segoe UI", 10, "bold"), bg='#2ecc71', fg='#ffffff',
+                 relief="flat", padx=30, pady=10, cursor="hand2",
+                 activebackground='#27ae60').grid(row=0, column=0, padx=5)
+        
+        tk.Button(btn_frame, text="✗ Cancel", command=self.on_cancel,
+                 font=("Segoe UI", 10, "bold"), bg='#95a5a6', fg='#ffffff',
+                 relief="flat", padx=30, pady=10, cursor="hand2",
+                 activebackground='#7f8c8d').grid(row=0, column=1, padx=5)
+        
+        footer = tk.Label(self, text="© 2025 Basel Hassan", 
+                         font=("Segoe UI", 8), foreground="#95a5a6", bg='#f5f6fa')
         footer.pack(pady=(5,10))
 
         self.wait_window(self)
@@ -652,23 +726,19 @@ class MappingCustomizer(tk.Toplevel):
         row_idx = len(self.custom_column_widgets)
         insert_row = self.custom_start_row + row_idx
         
-        # Output name entry
         name_var = StringVar(value=initial_name if initial_name else initial_value if initial_value else "")
         name_entry = ttk.Entry(self.inner, textvariable=name_var, width=20)
         name_entry.grid(row=insert_row, column=1, sticky="w", padx=6, pady=6)
         
-        # Source column combobox
         var = StringVar()
         comb = ttk.Combobox(self.inner, textvariable=var, state="readonly", width=50)
         comb['values'] = ["(none)"] + self.non_phone_columns
         comb.set(initial_value if initial_value in self.non_phone_columns else "(none)")
         comb.grid(row=insert_row, column=2, sticky="w", padx=6, pady=6)
         
-        # Auto-update name when source changes (if name is empty or matches old source)
         def on_source_change(event):
             new_source = var.get()
             current_name = name_var.get()
-            # Auto-fill name if empty or if it matches the previous source
             if not current_name or current_name == "(none)" or current_name in self.non_phone_columns + ["(none)"]:
                 if new_source != "(none)":
                     name_var.set(new_source)
@@ -677,9 +747,11 @@ class MappingCustomizer(tk.Toplevel):
         
         comb.bind("<<ComboboxSelected>>", on_source_change)
         
-        # Remove button
-        remove_btn = ttk.Button(self.inner, text="✖", width=3, 
-                               command=lambda: self._remove_custom_column_row(row_idx))
+        remove_btn = tk.Button(self.inner, text="✖", width=3,
+                              command=lambda: self._remove_custom_column_row(row_idx),
+                              font=("Segoe UI", 9, "bold"), bg='#e74c3c', fg='#ffffff',
+                              relief="flat", cursor="hand2",
+                              activebackground='#c0392b')
         remove_btn.grid(row=insert_row, column=3, sticky="w", padx=2, pady=6)
         
         self.custom_column_widgets.append({
@@ -704,7 +776,6 @@ class MappingCustomizer(tk.Toplevel):
         for idx, widget_info in enumerate(self.custom_column_widgets):
             row = self.custom_start_row + idx
             
-            # Update positions
             widget_info['name_entry'].grid(row=row, column=1, sticky="w", padx=6, pady=6)
             widget_info['combo'].grid(row=row, column=2, sticky="w", padx=6, pady=6)
             widget_info['button'].configure(command=lambda i=idx: self._remove_custom_column_row(i))
@@ -743,9 +814,13 @@ class MappingCustomizer(tk.Toplevel):
 
         self.custom_columns = []
         for widget_info in getattr(self, 'custom_column_widgets', []):
-            v = widget_info['var'].get()
-            if v != "(none)":
-                self.custom_columns.append(v)
+            source = widget_info['var'].get()
+            name = widget_info['name_var'].get()
+            if source != "(none)":
+                self.custom_columns.append({
+                    'source': source,
+                    'name': name if name else source
+                })
 
         new_phone_cols = []
         for var in getattr(self, 'phone_vars', []):
@@ -767,22 +842,41 @@ class MappingCustomizer(tk.Toplevel):
 class BaselApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.style = Style(theme='flatly')
+        
+        if TTKBOOTSTRAP_AVAILABLE:
+            self.style = Style(theme='flatly')
+        
         self.title(APP_NAME)
-        self.geometry("750x700")
+        self.geometry("900x850")
         self.resizable(False, False)
+        self.configure(bg='#f5f6fa')
         
         self.formatting_mode = None
 
-        header = ttk.Label(self, text=APP_NAME, font=("Helvetica", 18, "bold"))
-        header.pack(pady=(18,6))
+        # Header
+        header_frame = tk.Frame(self, bg='#2c3e50')
+        header_frame.pack(fill="x")
+        
+        header_content = tk.Frame(header_frame, bg='#2c3e50')
+        header_content.pack(pady=15, padx=20)
+        
+        tk.Label(header_content, text="📋", font=("Segoe UI", 32), 
+                bg='#2c3e50', fg='#ffffff').pack()
+        
+        tk.Label(header_content, text=APP_NAME, 
+                font=("Segoe UI", 18, "bold"),
+                bg='#2c3e50', fg='#ffffff').pack(pady=(8, 0))
+        
+        tk.Label(header_content, text="Quickly format, deduplicate and extract phone leads", 
+                font=("Segoe UI", 9),
+                bg='#2c3e50', fg='#ecf0f1').pack(pady=(4, 0))
 
-        subtitle = ttk.Label(self, text="Quickly format, deduplicate and extract phone leads", 
-                           font=("Helvetica", 10))
-        subtitle.pack(pady=(0,8))
-
-        info_frame = ttk.Frame(self, padding=12)
-        info_frame.pack(fill="x", padx=20, pady=10)
+        main_content = tk.Frame(self, bg='#f5f6fa')
+        main_content.pack(fill="both", expand=True, padx=30, pady=20)
+        
+        # Info card
+        info_card = tk.Frame(main_content, bg='#e8f4f8', relief="solid", borderwidth=1)
+        info_card.pack(fill="x", pady=(0, 20), ipady=12, ipadx=15)
         
         info_text = """Choose your formatting mode:
         
@@ -792,41 +886,62 @@ class BaselApp(tk.Tk):
 • Automatic Mode: Batch process all files with smart detection
   Fastest way to process multiple files at once"""
         
-        ttk.Label(info_frame, text=info_text, font=("Helvetica", 9), justify="left").pack(anchor="w")
+        tk.Label(info_card, text=info_text, font=("Segoe UI", 9), justify="left",
+                bg='#e8f4f8', fg='#2c3e50').pack(anchor="w", padx=10, pady=8)
 
-        mode_frame = ttk.Frame(self, padding=12)
-        mode_frame.pack(fill="x", padx=20, pady=10)
+        # Mode selection
+        mode_label = tk.Label(main_content, text="Select Formatting Mode:", 
+                             font=("Segoe UI", 11, "bold"), bg='#f5f6fa', fg='#2c3e50')
+        mode_label.pack(anchor="w", pady=(0,15))
+
+        btn_frame = tk.Frame(main_content, bg='#f5f6fa')
+        btn_frame.pack(fill="x", pady=10)
+
+        manual_btn = tk.Button(btn_frame, text="🔧 Manual Mode", command=self.select_manual_mode,
+                              font=("Segoe UI", 10, "bold"), bg='#3498db', fg='#ffffff',
+                              relief="flat", padx=20, pady=12, cursor="hand2",
+                              activebackground='#2980b9', width=30)
+        manual_btn.pack(pady=6)
         
-        ttk.Label(mode_frame, text="Select Formatting Mode:", 
-                 font=("Helvetica", 11, "bold")).pack(anchor="w", pady=(0,10))
-
-        frame = ttk.Frame(self, padding=12)
-        frame.pack(fill="x")
-
-        btn_cfg = {'width':36}
-        ttk.Button(frame, text="🔧 Manual Mode", command=self.select_manual_mode, 
-                  bootstyle='info', **btn_cfg).pack(pady=8)
-        ttk.Label(frame, text="Review and customize each file individually", 
-                 font=("Helvetica", 8), foreground="gray").pack(pady=(0,10))
+        tk.Label(btn_frame, text="Review and customize each file individually", 
+                font=("Segoe UI", 8), foreground="#7f8c8d", bg='#f5f6fa').pack(pady=(0,12))
         
-        ttk.Button(frame, text="⚡ Automatic Mode", command=self.select_auto_mode, 
-                  bootstyle='success', **btn_cfg).pack(pady=8)
-        ttk.Label(frame, text="Batch process with smart auto-detection", 
-                 font=("Helvetica", 8), foreground="gray").pack(pady=(0,10))
+        auto_btn = tk.Button(btn_frame, text="⚡ Automatic Mode", command=self.select_auto_mode,
+                            font=("Segoe UI", 10, "bold"), bg='#2ecc71', fg='#ffffff',
+                            relief="flat", padx=20, pady=12, cursor="hand2",
+                            activebackground='#27ae60', width=30)
+        auto_btn.pack(pady=6)
         
-        ttk.Button(frame, text="⚙️ Exit", command=self.quit, width=36, 
-                  bootstyle='danger').pack(pady=18)
+        tk.Label(btn_frame, text="Batch process with smart auto-detection", 
+                font=("Segoe UI", 8), foreground="#7f8c8d", bg='#f5f6fa').pack(pady=(0,12))
+        
+        exit_btn = tk.Button(btn_frame, text="❌ Exit", command=self.quit,
+                            font=("Segoe UI", 10, "bold"), bg='#c0392b', fg='#ffffff',
+                            relief="flat", padx=20, pady=12, cursor="hand2",
+                            activebackground='#a93226', width=30)
+        exit_btn.pack(pady=15)
 
-        status_frame = ttk.Frame(self, padding=(12,8))
-        status_frame.pack(fill="x", pady=(6,0))
+        # Status area
+        status_frame = tk.Frame(main_content, bg='#ffffff', relief="solid", borderwidth=1)
+        status_frame.pack(fill="x", pady=(10, 0), ipady=10, ipadx=12)
+        
         self.status_var = StringVar(value="Ready - Select a formatting mode")
-        ttk.Label(status_frame, textvariable=self.status_var).pack(anchor="w")
-        self.progress = ttk.Progressbar(status_frame, mode='indeterminate')
-        self.progress.pack(fill="x", pady=(6,0))
+        tk.Label(status_frame, textvariable=self.status_var, 
+                font=("Segoe UI", 9), bg='#ffffff', fg='#7f8c8d').pack(pady=(0,5))
         
-        footer = ttk.Label(self, text="© 2025 Basel Hassan", 
-                          font=("Helvetica", 8), foreground="gray")
-        footer.pack(pady=(10,15))
+        self.progress = ttk.Progressbar(status_frame, mode='indeterminate')
+        self.progress.pack(fill="x", padx=10)
+        
+        # Footer
+        footer_frame = tk.Frame(self, bg='#2c3e50')
+        footer_frame.pack(fill="x")
+        
+        footer_content = tk.Frame(footer_frame, bg='#2c3e50')
+        footer_content.pack(pady=8)
+        
+        tk.Label(footer_content, text="© 2025 Basel Hassan", 
+                font=("Segoe UI", 8, "bold"),
+                bg='#2c3e50', fg='#ffffff').pack()
 
     def select_manual_mode(self):
         self.formatting_mode = 'manual'
@@ -847,7 +962,6 @@ class BaselApp(tk.Tk):
         if not input_files:
             return
         
-        # Show save location dialog
         save_dialog = SaveLocationDialog(self, len(input_files))
         if save_dialog.result != "continue":
             return
@@ -932,7 +1046,6 @@ class BaselApp(tk.Tk):
                     final_custom_cols = []
                     column_settings = {}
                     
-                    # Manual mode - show customization
                     if self.formatting_mode == 'manual':
                         preview = MappingPreview(self, file_name, auto_mappings, auto_phone, df, 
                                                list(confirmed_custom_columns), column_settings)
@@ -945,7 +1058,6 @@ class BaselApp(tk.Tk):
                         final_custom_cols = preview.custom_columns if hasattr(preview, 'custom_columns') else []
                         column_settings = preview.column_settings if hasattr(preview, 'column_settings') else {}
                     
-                    # Automatic mode - use auto-detected mappings
                     elif self.formatting_mode == 'auto':
                         for std_col in ['First Name','Last Name','Address','City','State','Zip']:
                             if std_col in auto_mappings:
@@ -962,7 +1074,6 @@ class BaselApp(tk.Tk):
                         self.progress.stop()
                         continue
 
-                    # Build mapped dataframe with only enabled columns
                     mapped_df = pd.DataFrame()
                     fields = ['First Name','Last Name','Address','City','State','Zip']
                     
@@ -972,7 +1083,6 @@ class BaselApp(tk.Tk):
                             output_name = settings.get('output_name', std)
                             mapped_df[output_name] = df[final_mappings[std]]
                     
-                    # Add custom columns with their output names
                     for custom_col in final_custom_cols:
                         if isinstance(custom_col, dict):
                             source_col = custom_col.get('source')
@@ -980,11 +1090,9 @@ class BaselApp(tk.Tk):
                             if source_col in df.columns:
                                 mapped_df[output_name] = df[source_col]
                         else:
-                            # Legacy format: just column name
                             if custom_col in df.columns:
                                 mapped_df[custom_col] = df[custom_col]
 
-                    # Unpivot phones
                     all_rows = []
                     for pcol in final_phone_cols:
                         temp = mapped_df.copy()
@@ -1002,13 +1110,11 @@ class BaselApp(tk.Tk):
 
                     final_df = pd.concat(all_rows, ignore_index=True)
 
-                    # Ensure Phone and List Name exist
                     if 'Phone' not in final_df.columns:
                         final_df['Phone'] = ""
                     if 'List Name' not in final_df.columns:
                         final_df['List Name'] = ""
                     
-                    # Build final column order
                     final_column_order = []
                     for std in fields:
                         settings = column_settings.get(std, {'enabled': True, 'output_name': std})
@@ -1017,20 +1123,17 @@ class BaselApp(tk.Tk):
                             if output_name in final_df.columns:
                                 final_column_order.append(output_name)
                     
-                    # Add custom columns by their output names
                     for custom_col in final_custom_cols:
                         if isinstance(custom_col, dict):
                             output_name = custom_col.get('name')
                             if output_name and output_name in final_df.columns:
                                 final_column_order.append(output_name)
                         else:
-                            # Legacy format
                             if custom_col in final_df.columns:
                                 final_column_order.append(custom_col)
                     
                     final_column_order.extend(['Phone','List Name'])
                     
-                    # Remove duplicates from column order
                     final_column_order = list(dict.fromkeys(final_column_order))
                     final_df = final_df[final_column_order]
 
@@ -1038,14 +1141,12 @@ class BaselApp(tk.Tk):
                     final_df = final_df.drop_duplicates(subset=['Phone'], keep='first')
                     duplicates_removed = initial_count - len(final_df)
 
-                    # Get output path based on save configuration
                     output_file = self._get_output_path(input_file, file_name, save_config, file_idx)
                     
                     if not output_file:
                         self.progress.stop()
                         continue
                     
-                    # Ensure output directory exists
                     output_dir = os.path.dirname(output_file)
                     if output_dir:
                         os.makedirs(output_dir, exist_ok=True)
@@ -1060,7 +1161,6 @@ class BaselApp(tk.Tk):
                     state_breakdown = []
                     file_states = {}
                     
-                    # Find State column in output
                     state_col_name = None
                     for std in fields:
                         if std == 'State':
@@ -1090,7 +1190,6 @@ class BaselApp(tk.Tk):
                         'states': file_states
                     })
                     
-                    # Only show individual file summary in manual mode
                     if self.formatting_mode == 'manual':
                         self._show_file_summary(
                             file_name=file_name,
@@ -1108,7 +1207,6 @@ class BaselApp(tk.Tk):
                 finally:
                     self.progress.stop()
 
-            # Show batch summary
             if files_processed > 1 or (files_processed >= 1 and self.formatting_mode == 'auto'):
                 self._show_batch_summary(batch_data, files_processed, len(input_files))
             elif files_processed == 0:
@@ -1121,18 +1219,33 @@ class BaselApp(tk.Tk):
         """Show comprehensive batch processing summary"""
         dialog = tk.Toplevel(self)
         dialog.title("Batch Processing Complete")
-        dialog.geometry("750x750")
+        dialog.geometry("750x825")
         dialog.transient(self)
         dialog.grab_set()
         dialog.resizable(False, False)
+        dialog.configure(bg='#f5f6fa')
         
-        main_container = ttk.Frame(dialog)
+        # Header
+        header_frame = tk.Frame(dialog, bg='#2c3e50')
+        header_frame.pack(fill="x")
+        
+        header_content = tk.Frame(header_frame, bg='#2c3e50')
+        header_content.pack(pady=12, padx=20)
+        
+        tk.Label(header_content, text="✅", font=("Segoe UI", 32), 
+                bg='#2c3e50', fg='#ffffff').pack()
+        
+        tk.Label(header_content, text="Batch Processing Complete", 
+                font=("Segoe UI", 16, "bold"),
+                bg='#2c3e50', fg='#ffffff').pack(pady=(8, 0))
+        
+        main_container = tk.Frame(dialog, bg='#f5f6fa')
         main_container.pack(fill="both", expand=True)
         
-        canvas = tk.Canvas(main_container, highlightthickness=0)
+        canvas = tk.Canvas(main_container, highlightthickness=0, bg='#f5f6fa')
         vsb = ttk.Scrollbar(main_container, orient="vertical", command=canvas.yview)
         
-        main_frame = ttk.Frame(canvas, padding=20)
+        main_frame = tk.Frame(canvas, bg='#f5f6fa')
         main_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=main_frame, anchor="nw", width=730)
         canvas.configure(yscrollcommand=vsb.set)
@@ -1141,35 +1254,33 @@ class BaselApp(tk.Tk):
             canvas.yview_scroll(int(-1*(event.delta/120)), "units")
         canvas.bind_all("<MouseWheel>", _on_mousewheel)
         
-        canvas.pack(side="left", fill="both", expand=True)
-        vsb.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True, padx=20, pady=15)
+        vsb.pack(side="right", fill="y", pady=15)
         
-        title = ttk.Label(main_frame, text="✓ Batch Processing Complete", 
-                         font=("Helvetica", 16, "bold"), foreground="green")
-        title.pack(pady=(0, 20))
+        # Overall Summary
+        overall_frame = tk.Frame(main_frame, bg='#ffffff', relief="solid", borderwidth=1)
+        overall_frame.pack(fill="x", pady=(0, 12), ipady=12, ipadx=15)
         
-        overall_frame = ttk.LabelFrame(main_frame, text="Overall Summary", padding=15)
-        overall_frame.pack(fill="x", pady=(0, 15))
+        tk.Frame(overall_frame, bg='#3498db', height=3).pack(fill="x")
         
-        ttk.Label(overall_frame, text="Files Processed:", 
-                 font=("Helvetica", 11, "bold")).grid(row=0, column=0, sticky="w", pady=4)
-        ttk.Label(overall_frame, text=f"{files_processed} of {total_files}", 
-                 font=("Helvetica", 11)).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=4)
+        tk.Label(overall_frame, text="Overall Summary", 
+                font=("Segoe UI", 12, "bold"), bg='#ffffff', fg='#2c3e50').pack(anchor="w", padx=15, pady=(10, 8))
         
-        ttk.Label(overall_frame, text="Total Original Records:", 
-                 font=("Helvetica", 11, "bold")).grid(row=1, column=0, sticky="w", pady=4)
-        ttk.Label(overall_frame, text=f"{batch_data['total_original']:,}", 
-                 font=("Helvetica", 11)).grid(row=1, column=1, sticky="w", padx=(10, 0), pady=4)
+        stats_inner = tk.Frame(overall_frame, bg='#ffffff')
+        stats_inner.pack(fill="x", padx=15, pady=(0, 10))
         
-        ttk.Label(overall_frame, text="Total After Formatted:", 
-                 font=("Helvetica", 11, "bold")).grid(row=2, column=0, sticky="w", pady=4)
-        ttk.Label(overall_frame, text=f"{batch_data['total_formatted']:,}", 
-                 font=("Helvetica", 11)).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=4)
+        stats = [
+            ("Files Processed:", f"{files_processed} of {total_files}"),
+            ("Total Original Records:", f"{batch_data['total_original']:,}"),
+            ("Total After Formatted:", f"{batch_data['total_formatted']:,}"),
+            ("Total Duplicates Removed:", f"{batch_data['total_duplicates']:,}")
+        ]
         
-        ttk.Label(overall_frame, text="Total Duplicates Removed:", 
-                 font=("Helvetica", 11, "bold")).grid(row=3, column=0, sticky="w", pady=4)
-        ttk.Label(overall_frame, text=f"{batch_data['total_duplicates']:,}", 
-                 font=("Helvetica", 11)).grid(row=3, column=1, sticky="w", padx=(10, 0), pady=4)
+        for i, (label, value) in enumerate(stats):
+            tk.Label(stats_inner, text=label, 
+                    font=("Segoe UI", 10), bg='#ffffff', fg='#7f8c8d', anchor="w").grid(row=i, column=0, sticky="w", pady=4)
+            tk.Label(stats_inner, text=value, 
+                    font=("Segoe UI", 10, "bold"), bg='#ffffff', fg='#2c3e50', anchor="e").grid(row=i, column=1, sticky="e", padx=(20, 0), pady=4)
         
         def copy_overall():
             text = "BATCH PROCESSING SUMMARY\n" + "="*50 + "\n\n"
@@ -1182,20 +1293,27 @@ class BaselApp(tk.Tk):
             copy_overall_btn.config(text="✓ Copied!")
             dialog.after(2000, lambda: copy_overall_btn.config(text="📋 Copy Overall"))
         
-        copy_overall_btn = ttk.Button(overall_frame, text="📋 Copy Overall", 
-                                     command=copy_overall, width=20)
-        copy_overall_btn.grid(row=4, column=0, columnspan=2, pady=(10, 0))
+        copy_overall_btn = tk.Button(overall_frame, text="📋 Copy Overall", 
+                                    command=copy_overall,
+                                    font=("Segoe UI", 9, "bold"), bg='#3498db', fg='#ffffff',
+                                    relief="flat", padx=15, pady=6, cursor="hand2",
+                                    activebackground='#2980b9')
+        copy_overall_btn.pack(pady=(5, 10))
         
         if batch_data['all_states']:
-            ttk.Separator(main_frame, orient="horizontal").pack(fill="x", pady=15)
+            states_frame = tk.Frame(main_frame, bg='#ffffff', relief="solid", borderwidth=1)
+            states_frame.pack(fill="x", pady=(0, 12), ipady=12, ipadx=15)
             
-            states_frame = ttk.LabelFrame(main_frame, text="All States Summary", padding=15)
-            states_frame.pack(fill="x", pady=(0, 15))
+            tk.Frame(states_frame, bg='#2ecc71', height=3).pack(fill="x")
+            
+            tk.Label(states_frame, text="All States Summary", 
+                    font=("Segoe UI", 12, "bold"), bg='#ffffff', fg='#2c3e50').pack(anchor="w", padx=15, pady=(10, 8))
             
             sorted_states = sorted(batch_data['all_states'].items(), key=lambda x: x[1], reverse=True)
             
-            states_text_widget = tk.Text(states_frame, height=8, width=60, font=("Helvetica", 10))
-            states_text_widget.pack(fill="x", pady=(0, 10))
+            states_text_widget = tk.Text(states_frame, height=8, width=60, font=("Courier", 9),
+                                        bg='#f8f9fa', relief="flat")
+            states_text_widget.pack(fill="x", pady=(0, 10), padx=15)
             
             for idx, (state, count) in enumerate(sorted_states[:15], 1):
                 states_text_widget.insert(tk.END, f"{idx}. {state}: {count:,} records\n")
@@ -1214,17 +1332,24 @@ class BaselApp(tk.Tk):
                 copy_states_btn.config(text="✓ Copied!")
                 dialog.after(2000, lambda: copy_states_btn.config(text="📋 Copy States"))
             
-            copy_states_btn = ttk.Button(states_frame, text="📋 Copy States", 
-                                        command=copy_states, width=20)
-            copy_states_btn.pack()
+            copy_states_btn = tk.Button(states_frame, text="📋 Copy States", 
+                                       command=copy_states,
+                                       font=("Segoe UI", 9, "bold"), bg='#2ecc71', fg='#ffffff',
+                                       relief="flat", padx=15, pady=6, cursor="hand2",
+                                       activebackground='#27ae60')
+            copy_states_btn.pack(pady=(0, 10))
         
-        ttk.Separator(main_frame, orient="horizontal").pack(fill="x", pady=15)
+        files_frame = tk.Frame(main_frame, bg='#ffffff', relief="solid", borderwidth=1)
+        files_frame.pack(fill="x", pady=(0, 12), ipady=12, ipadx=15)
         
-        files_frame = ttk.LabelFrame(main_frame, text="Files Breakdown", padding=15)
-        files_frame.pack(fill="x", pady=(0, 15))
+        tk.Frame(files_frame, bg='#9b59b6', height=3).pack(fill="x")
         
-        files_text_widget = tk.Text(files_frame, height=12, width=80, font=("Courier", 9))
-        files_text_widget.pack(fill="x", pady=(0, 10))
+        tk.Label(files_frame, text="Files Breakdown", 
+                font=("Segoe UI", 12, "bold"), bg='#ffffff', fg='#2c3e50').pack(anchor="w", padx=15, pady=(10, 8))
+        
+        files_text_widget = tk.Text(files_frame, height=12, width=80, font=("Courier", 8),
+                                   bg='#f8f9fa', relief="flat")
+        files_text_widget.pack(fill="x", pady=(0, 10), padx=15)
         
         for file_detail in batch_data['files_details']:
             files_text_widget.insert(tk.END, f"\n{'='*60}\n")
@@ -1265,15 +1390,21 @@ class BaselApp(tk.Tk):
             copy_breakdown_btn.config(text="✓ Copied!")
             dialog.after(2000, lambda: copy_breakdown_btn.config(text="📋 Copy Breakdown"))
         
-        copy_breakdown_btn = ttk.Button(files_frame, text="📋 Copy Breakdown", 
-                                       command=copy_breakdown, width=20)
-        copy_breakdown_btn.pack()
+        copy_breakdown_btn = tk.Button(files_frame, text="📋 Copy Breakdown", 
+                                      command=copy_breakdown,
+                                      font=("Segoe UI", 9, "bold"), bg='#9b59b6', fg='#ffffff',
+                                      relief="flat", padx=15, pady=6, cursor="hand2",
+                                      activebackground='#8e44ad')
+        copy_breakdown_btn.pack(pady=(0, 10))
         
-        ttk.Button(main_frame, text="Close", bootstyle="primary", 
-                  command=dialog.destroy, width=20).pack(pady=(20, 10))
+        close_btn = tk.Button(main_frame, text="Close", command=dialog.destroy,
+                             font=("Segoe UI", 10, "bold"), bg='#3498db', fg='#ffffff',
+                             relief="flat", padx=40, pady=10, cursor="hand2",
+                             activebackground='#2980b9')
+        close_btn.pack(pady=(15, 10))
         
-        footer = ttk.Label(main_frame, text="© 2025 Basel Hassan", 
-                          font=("Helvetica", 8), foreground="gray")
+        footer = tk.Label(main_frame, text="© 2025 Basel Hassan", 
+                         font=("Segoe UI", 8), foreground="#95a5a6", bg='#f5f6fa')
         footer.pack(pady=(5,10))
         
         dialog.focus_force()
@@ -1294,35 +1425,49 @@ class BaselApp(tk.Tk):
                           duplicates_removed, state_breakdown, output_file):
         dialog = tk.Toplevel(self)
         dialog.title("File Processed Successfully")
-        dialog.geometry("600x600")
+        dialog.geometry("600x800")
         dialog.transient(self)
         dialog.grab_set()
         dialog.resizable(False, False)
+        dialog.configure(bg='#f5f6fa')
         
-        main_frame = ttk.Frame(dialog, padding=20)
-        main_frame.pack(fill="both", expand=True)
+        # Header
+        header_frame = tk.Frame(dialog, bg='#2c3e50')
+        header_frame.pack(fill="x")
         
-        title = ttk.Label(main_frame, text=f"✓ {file_name}", 
-                         font=("Helvetica", 14, "bold"), foreground="green")
-        title.pack(pady=(0, 15))
+        header_content = tk.Frame(header_frame, bg='#2c3e50')
+        header_content.pack(pady=12, padx=20)
         
-        stats_frame = ttk.Frame(main_frame)
-        stats_frame.pack(fill="x", pady=(0, 15))
+        tk.Label(header_content, text="✅", font=("Segoe UI", 32), 
+                bg='#2c3e50', fg='#ffffff').pack()
         
-        ttk.Label(stats_frame, text="Original:", 
-                 font=("Helvetica", 11, "bold")).grid(row=0, column=0, sticky="w", pady=4)
-        ttk.Label(stats_frame, text=f"{original_rows:,}", 
-                 font=("Helvetica", 11)).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=4)
+        tk.Label(header_content, text=f"{file_name}", 
+                font=("Segoe UI", 14, "bold"),
+                bg='#2c3e50', fg='#ffffff').pack(pady=(8, 0))
         
-        ttk.Label(stats_frame, text="After formatted:", 
-                 font=("Helvetica", 11, "bold")).grid(row=1, column=0, sticky="w", pady=4)
-        ttk.Label(stats_frame, text=f"{final_count:,}", 
-                 font=("Helvetica", 11)).grid(row=1, column=1, sticky="w", padx=(10, 0), pady=4)
+        main_frame = tk.Frame(dialog, bg='#f5f6fa')
+        main_frame.pack(fill="both", expand=True, padx=20, pady=15)
         
-        ttk.Label(stats_frame, text="Removed duplicates:", 
-                 font=("Helvetica", 11, "bold")).grid(row=2, column=0, sticky="w", pady=4)
-        ttk.Label(stats_frame, text=f"{duplicates_removed:,}", 
-                 font=("Helvetica", 11)).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=4)
+        # Stats card
+        stats_frame = tk.Frame(main_frame, bg='#ffffff', relief="solid", borderwidth=1)
+        stats_frame.pack(fill="x", pady=(0, 12), ipady=12, ipadx=15)
+        
+        tk.Frame(stats_frame, bg='#3498db', height=3).pack(fill="x")
+        
+        stats_inner = tk.Frame(stats_frame, bg='#ffffff')
+        stats_inner.pack(fill="x", padx=15, pady=10)
+        
+        stats = [
+            ("Original:", f"{original_rows:,}"),
+            ("After formatted:", f"{final_count:,}"),
+            ("Removed duplicates:", f"{duplicates_removed:,}")
+        ]
+        
+        for i, (label, value) in enumerate(stats):
+            tk.Label(stats_inner, text=label, 
+                    font=("Segoe UI", 10), bg='#ffffff', fg='#7f8c8d', anchor="w").grid(row=i, column=0, sticky="w", pady=4)
+            tk.Label(stats_inner, text=value, 
+                    font=("Segoe UI", 10, "bold"), bg='#ffffff', fg='#2c3e50', anchor="e").grid(row=i, column=1, sticky="e", padx=(20, 0), pady=4)
         
         def copy_stats():
             stats_text = f"{file_name}\n"
@@ -1336,22 +1481,28 @@ class BaselApp(tk.Tk):
             copy_btn.config(text="✓ Copied!")
             dialog.after(2000, lambda: copy_btn.config(text="📋 Copy Summary"))
         
-        copy_btn = ttk.Button(stats_frame, text="📋 Copy Summary", 
-                             command=copy_stats, width=20)
-        copy_btn.grid(row=3, column=0, columnspan=2, pady=(10, 0))
-        
-        ttk.Separator(main_frame, orient="horizontal").pack(fill="x", pady=15)
+        copy_btn = tk.Button(stats_frame, text="📋 Copy Summary", 
+                            command=copy_stats,
+                            font=("Segoe UI", 9, "bold"), bg='#3498db', fg='#ffffff',
+                            relief="flat", padx=15, pady=6, cursor="hand2",
+                            activebackground='#2980b9')
+        copy_btn.pack(pady=(5, 10))
         
         if state_breakdown:
-            states_label = ttk.Label(main_frame, text="States:", font=("Helvetica", 12, "bold"))
-            states_label.pack(anchor="w", pady=(0, 8))
+            states_frame = tk.Frame(main_frame, bg='#ffffff', relief="solid", borderwidth=1)
+            states_frame.pack(fill="x", pady=(0, 12), ipady=12, ipadx=15)
             
-            states_container = ttk.Frame(main_frame)
-            states_container.pack(fill="both", expand=True, pady=(0, 15))
+            tk.Frame(states_frame, bg='#2ecc71', height=3).pack(fill="x")
             
-            canvas = tk.Canvas(states_container, height=150, highlightthickness=0)
+            tk.Label(states_frame, text="States", 
+                    font=("Segoe UI", 12, "bold"), bg='#ffffff', fg='#2c3e50').pack(anchor="w", padx=15, pady=(10, 8))
+            
+            states_container = tk.Frame(states_frame, bg='#ffffff')
+            states_container.pack(fill="both", expand=True, pady=(0, 10), padx=15)
+            
+            canvas = tk.Canvas(states_container, height=150, highlightthickness=0, bg='#f8f9fa')
             vsb = ttk.Scrollbar(states_container, orient="vertical", command=canvas.yview)
-            states_inner = ttk.Frame(canvas)
+            states_inner = tk.Frame(canvas, bg='#f8f9fa')
             
             states_inner.bind("<Configure>", 
                             lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -1362,23 +1513,29 @@ class BaselApp(tk.Tk):
             vsb.pack(side="right", fill="y")
             
             for state_line in state_breakdown:
-                ttk.Label(states_inner, text=state_line, 
-                         font=("Helvetica", 10)).pack(anchor="w", pady=2)
+                tk.Label(states_inner, text=state_line, 
+                        font=("Segoe UI", 9), bg='#f8f9fa').pack(anchor="w", pady=2, padx=5)
         
-        ttk.Separator(main_frame, orient="horizontal").pack(fill="x", pady=15)
+        # Output path
+        path_frame = tk.Frame(main_frame, bg='#ffffff', relief="solid", borderwidth=1)
+        path_frame.pack(fill="x", pady=(0, 12), ipady=12, ipadx=15)
         
-        path_label = ttk.Label(main_frame, text="Saved to:", font=("Helvetica", 11, "bold"))
-        path_label.pack(anchor="w", pady=(0, 5))
+        tk.Frame(path_frame, bg='#9b59b6', height=3).pack(fill="x")
         
-        path_text = ttk.Label(main_frame, text=output_file, 
-                             font=("Helvetica", 9), foreground="blue", wraplength=540)
-        path_text.pack(anchor="w", pady=(0, 15))
+        tk.Label(path_frame, text="Saved to:", 
+                font=("Segoe UI", 11, "bold"), bg='#ffffff', fg='#2c3e50').pack(anchor="w", padx=15, pady=(10, 5))
         
-        ttk.Button(main_frame, text="Close", bootstyle="primary", 
-                  command=dialog.destroy, width=20).pack(pady=(10, 0))
+        tk.Label(path_frame, text=output_file, 
+                font=("Segoe UI", 8), foreground="#3498db", bg='#ffffff', wraplength=540).pack(anchor="w", padx=15, pady=(0, 10))
         
-        footer = ttk.Label(main_frame, text="© 2025 Basel Hassan", 
-                          font=("Helvetica", 8), foreground="gray")
+        close_btn = tk.Button(main_frame, text="Close", command=dialog.destroy,
+                             font=("Segoe UI", 10, "bold"), bg='#3498db', fg='#ffffff',
+                             relief="flat", padx=40, pady=10, cursor="hand2",
+                             activebackground='#2980b9')
+        close_btn.pack(pady=(10, 0))
+        
+        footer = tk.Label(main_frame, text="© 2025 Basel Hassan", 
+                         font=("Segoe UI", 8), foreground="#95a5a6", bg='#f5f6fa')
         footer.pack(pady=(10,5))
         
         dialog.focus_force()

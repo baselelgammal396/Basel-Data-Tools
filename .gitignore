@@ -1,0 +1,15 @@
+# Lead data never goes in this repo
+*.csv
+*.xlsx
+*.xls
+*.txt
+!requirements.txt
+
+# Python and build output
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+.venv/
+venv/
